@@ -108,6 +108,17 @@ def total_agreed(base_cents: int, surcharge_cents: int, discount_cents: int) -> 
     return total
 
 
+#: Los pagos que forman el precio del servicio: suman a lo pagado (`SEÑA`, `SALDO`) o restan
+#: (`DEVOLUCION`). Solo estos entran en `net_paid` y `balance_due`.
+SERVICE_PAYMENT_KINDS: frozenset[PaymentKind] = frozenset(
+    {PaymentKind.SENA, PaymentKind.SALDO, PaymentKind.DEVOLUCION}
+)
+#: Pagos que mueven la caja pero **no** son parte del servicio (F7: la propina). Hoy vacío.
+#: `tests/domain/test_deposit.py` exige que cada `PaymentKind` esté en uno de los dos
+#: conjuntos: agregar un tipo obliga a decidir de qué lado cae.
+NON_SERVICE_PAYMENT_KINDS: frozenset[PaymentKind] = frozenset()
+
+
 class PaymentLine(NamedTuple):
     """Lo mínimo de un pago para derivar el saldo.
 
@@ -121,11 +132,17 @@ class PaymentLine(NamedTuple):
 
 
 def net_paid(payments: Iterable[tuple[PaymentKind, int, bool]]) -> int:
-    """Seña + saldo − devoluciones, sin los anulados. Montos siempre `> 0` (el signo es `kind`)."""
+    """Seña + saldo − devoluciones, sin los anulados. Montos siempre `> 0` (el signo es `kind`).
+
+    Lista blanca: un tipo que no es de `SERVICE_PAYMENT_KINDS` (la propina) **falla fuerte** en
+    vez de sumarse en silencio y bajar el saldo del servicio. Quien arma la lista filtra antes.
+    """
     total = 0
     for kind, amount_cents, voided in payments:
         if amount_cents <= 0:
             raise InvalidAmountError(f"payment amount must be > 0: {amount_cents}")
+        if kind not in SERVICE_PAYMENT_KINDS:
+            raise InvalidAmountError(f"payment kind {kind!r} is not part of the service price")
         if voided:
             continue
         total += -amount_cents if kind == PaymentKind.DEVOLUCION else amount_cents
