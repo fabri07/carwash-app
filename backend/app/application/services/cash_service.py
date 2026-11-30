@@ -13,7 +13,7 @@ from zoneinfo import ZoneInfo
 
 from sqlalchemy import select
 
-from app.application.services._base import ServiceBase, alive_unique, require_key
+from app.application.services._base import ServiceBase, alive_unique, first_match, require_key
 from app.application.services.agenda_service import LocalRange, check_day
 from app.application.services.errors import (
     AlreadyExistsError,
@@ -24,12 +24,22 @@ from app.domain.enums import CashDirection, CashMovementKind, PaymentKind
 from app.domain.exceptions import GuardFailedError
 from app.domain.job_state import require_reason
 from app.domain.void import VoidReason
-from app.persistence.db._savepoint import SavepointConflictError, guarded_savepoint
+from app.persistence.db._savepoint import (
+    SavepointConflictError,
+    guarded_savepoint,
+    unique_violation_classifier,
+)
 from app.persistence.models.customer import Customer, Vehicle
 from app.persistence.models.job import Job
-from app.persistence.models.money import CashClosing, CashMovement, Payment
+from app.persistence.models.money import (
+    CASH_CLOSINGS_IDEMPOTENCY_UNIQUE,
+    CashClosing,
+    CashMovement,
+    Payment,
+)
 from app.persistence.models.tenant import Tenant
 from app.persistence.repositories.cash import CashRepository, DebtRow
+from app.persistence.repositories.catalog import PaymentMethodRepository
 from app.persistence.repositories.inbox import InboxBookingRepository
 from app.utils.datetime_utils import utcnow
 
@@ -37,11 +47,20 @@ from app.utils.datetime_utils import utcnow
 MAX_RANGE_DAYS = 93
 #: Tope de filas del CSV (§3.2); `truncated` se informa en un encabezado.
 CSV_MAX_ROWS = 10_000
+#: Largo máximo de `notes` (el del cuerpo de entrada); la anulación lo respeta.
+NOTES_MAX = 500
 #: Tope del detalle de la bolsa de propinas.
 TIPS_DETAIL_CAP = 500
 
 _COLLECTED = (PaymentKind.SENA, PaymentKind.SALDO)
 _COMMISSIONED = (PaymentKind.SENA, PaymentKind.SALDO, PaymentKind.PROPINA)
+
+
+_CLOSING_KEY = unique_violation_classifier(
+    "closing_key",
+    constraint=CASH_CLOSINGS_IDEMPOTENCY_UNIQUE,
+    columns=("cash_closings.tenant_id", "cash_closings.idempotency_key"),
+)
 
 
 class ClosingExistsError(AlreadyExistsError):
@@ -415,21 +434,28 @@ class CashService(ServiceBase):
         if opening_cents < 0 or counted_cents < 0:
             raise GuardFailedError("opening and counted amounts cannot be negative")
         repo = CashRepository(self._session)
-        previous = await repo.closing_by_key(self._tenant_id, key)
-        if previous is not None:
+
+        def _replay(previous: CashClosing) -> CashClosing:
+            """El mismo cierre reenviado (la cola offline) devuelve el guardado. Otra cosa con la
+            misma clave —otro día, otro medio, otros importes, o un cierre ya anulado— no es un
+            reenvío: devolver el anterior sería mentir (409 `CONFLICT`)."""
             if (
-                previous.business_date != business_date
+                previous.voided_at is not None
+                or previous.business_date != business_date
                 or previous.payment_method_id != payment_method_id
+                or previous.opening_cents != opening_cents
+                or previous.counted_cents != counted_cents
             ):
                 raise IdempotencyKeyReusedError(key)
             return previous
+
+        previous = await repo.closing_by_key(self._tenant_id, key)
+        if previous is not None:
+            return _replay(previous)
         tenant = await self._tenant()
         start, end = self._bounds(tenant.timezone, business_date)
-        method = (await repo.method_labels(self._tenant_id, {payment_method_id})).get(
-            payment_method_id
-        )
-        if method is None:
-            raise NotFoundError("payment_methods", payment_method_id)
+        # `_require` excluye un medio dado de baja: no se cierra la caja de algo que ya no existe.
+        await self._require(PaymentMethodRepository(self._session), payment_method_id)
         net = sum(
             r.amount_cents if r.direction == CashDirection.ENTRADA else -r.amount_cents
             for r in await repo.breakdown(self._tenant_id, start, end)
@@ -451,11 +477,20 @@ class CashService(ServiceBase):
         try:
             async with guarded_savepoint(
                 self._session,
-                alive_unique("cash_closings", "business_date", "payment_method_id"),
+                first_match(
+                    alive_unique("cash_closings", "business_date", "payment_method_id"),
+                    _CLOSING_KEY,
+                ),
             ):
                 self._session.add(closing)
                 await self._session.flush()
         except SavepointConflictError as exc:
+            # Dos pedidos con la misma clave en vuelo: el que perdió la carrera choca con el
+            # único del día o con el de la clave, según cuál mire primero Postgres. Si el
+            # ganador es SU cierre, es un reenvío y recibe el guardado, no un 409 ni un 500.
+            winner = await repo.closing_by_key(self._tenant_id, key)
+            if winner is not None:
+                return _replay(winner)
             raise ClosingExistsError("a closing already exists for that day and method") from exc
         return closing
 
@@ -473,6 +508,9 @@ class CashService(ServiceBase):
         if closing.voided_at is None:
             closing.voided_at = utcnow()
             closing.void_reason = VoidReason.ERROR_DE_CARGA
-            closing.notes = f"{closing.notes or ''} [anulado: {cleaned}]".strip()
+            tag = f"[anulado: {cleaned}]"
+            room = NOTES_MAX - len(tag) - 1
+            kept = (closing.notes or "")[: max(room, 0)].rstrip()
+            closing.notes = f"{kept} {tag}".strip()
             await self._session.flush()
         return closing

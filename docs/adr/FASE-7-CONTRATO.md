@@ -368,3 +368,15 @@ mismo día y medio es 409 `CLOSING_EXISTS` (código nuevo del catálogo). Anular
 "cobrar y entregar" simultáneos (M10) y los casos adversariales del libro y el CSV con volumen. 7.1 prueba
 la lógica, los permisos, el aislamiento entre negocios (repositorios y servicios, con RLS en Postgres) y la
 migración.
+
+**14.9 Revisión de código (`/code-review high`, 1 ronda + 1 de arreglos).**
+Arreglados: **(importante)** el reenvío de un cierre en carrera —dos pedidos con la misma clave en
+vuelo— daba 409 `CLOSING_EXISTS` o 500 aunque el cierre propio ya estaba guardado; ahora, ante un choque,
+se relee por clave y el perdedor recibe el cierre ganador. Un reenvío con otros importes, o de un cierre ya
+anulado, es 409 `CONFLICT` (no devuelve el cierre viejo). `close` exige un medio vivo (uno dado de baja es
+404). El motivo de la anulación ya no pasa el largo de las notas (se recorta la nota, no el motivo). El
+cierre sintético del seed ahora cuadra con lo esperado (no muestra un faltante falso).
+**Sin cambio, con motivo:** el "debe" cuenta los `FINALIZADO` con saldo > 0 y no solo los `COBRADO`/
+`RETIRADO` con deuda. Es lo que dice el contrato de la F6 (§5: "el job queda `FINALIZADO` con saldo > 0,
+visible en la agenda como 'debe'") y D7-5; separar "trabajo todavía en el mostrador" de "se fue debiendo"
+es una decisión de producto, no un bug, y se retoma si el dueño la pide en el checkpoint.

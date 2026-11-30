@@ -548,3 +548,74 @@ async def test_anular_un_cierre_dos_veces_no_cambia_nada(lav):
     assert uno.voided_at == dos.voided_at and "Segundo" not in (dos.notes or "")
     dia = await lav.caja.day(DIA)
     assert all(m.closing is None for m in dia.methods)
+
+
+# ── Revisión de código del PR 7.1 (hallazgos de /code-review) ────────────────
+
+
+def _cerrar(lav: Lavadero, clave: str, **cambios):
+    datos = {
+        "business_date": DIA,
+        "payment_method_id": lav.efectivo,
+        "opening_cents": 0,
+        "counted_cents": 0,
+        "notes": None,
+        "idempotency_key": clave,
+        **cambios,
+    }
+    return lav.caja.close(**datos)
+
+
+async def test_un_reenvio_en_carrera_recibe_el_cierre_guardado_no_un_409_ni_un_500(
+    lav, monkeypatch
+):
+    """Dos pedidos con la misma clave en vuelo: el segundo no ve al primero en su chequeo previo,
+    choca con la base y tiene que recibir el cierre ganador (es un reenvío), no `CLOSING_EXISTS`."""
+    from app.persistence.repositories.cash import CashRepository
+
+    clave = _k()
+    ganador = await _cerrar(lav, clave)
+    real = CashRepository.closing_by_key
+    llamadas = {"n": 0}
+
+    async def ciega_la_primera_vez(self, tenant_id, key):
+        llamadas["n"] += 1
+        return None if llamadas["n"] == 1 else await real(self, tenant_id, key)
+
+    monkeypatch.setattr(CashRepository, "closing_by_key", ciega_la_primera_vez)
+    recibido = await _cerrar(lav, clave)
+    assert recibido.id == ganador.id and llamadas["n"] == 2
+    # Si lo que choca no es el mismo cierre, sigue siendo un conflicto.
+    llamadas["n"] = 0
+    with pytest.raises(ClosingExistsError):
+        await _cerrar(lav, _k())
+
+
+async def test_el_reenvio_con_otros_importes_o_ya_anulado_no_devuelve_el_cierre_viejo(lav):
+    clave = _k()
+    cierre = await _cerrar(lav, clave, counted_cents=100_000)
+    with pytest.raises(IdempotencyKeyReusedError):  # otro contado
+        await _cerrar(lav, clave, counted_cents=90_000)
+    with pytest.raises(IdempotencyKeyReusedError):  # otra apertura
+        await _cerrar(lav, clave, counted_cents=100_000, opening_cents=1)
+    assert (await _cerrar(lav, clave, counted_cents=100_000)).id == cierre.id  # el mismo: ok
+    await lav.caja.void_closing(cierre.id, reason="Cargué mal")
+    with pytest.raises(IdempotencyKeyReusedError):  # anulado: la clave no revive ese cierre
+        await _cerrar(lav, clave, counted_cents=100_000)
+
+
+async def test_no_se_cierra_la_caja_de_un_medio_dado_de_baja(lav):
+    await lav.catalogo.void_payment_method(lav.credito)
+    with pytest.raises(NotFoundError):
+        await _cerrar(lav, _k(), payment_method_id=lav.credito)
+    await _cerrar(lav, _k())  # el medio vivo sigue andando
+
+
+async def test_el_motivo_de_la_anulacion_no_pasa_el_largo_de_las_notas(lav):
+    cierre = await _cerrar(lav, _k(), notes="n" * 500)
+    anulado = await lav.caja.void_closing(cierre.id, reason="m" * 300)
+    assert anulado.notes is not None and len(anulado.notes) <= 500
+    assert anulado.notes.endswith("[anulado: " + "m" * 300 + "]")  # el motivo no se recorta
+    corto = await _cerrar(lav, _k(), business_date=DIA + timedelta(days=1), notes="nota breve")
+    anulado_corto = await lav.caja.void_closing(corto.id, reason="Error")
+    assert anulado_corto.notes == "nota breve [anulado: Error]"
