@@ -127,7 +127,7 @@ class CrmService(ServiceBase):
                 plate = None
             customers, total = await repo.search(
                 self._tenant_id,
-                name=normalize(text) or None,
+                name_words=normalize(text).split(),
                 e164=normalize_phone_ar(text).e164 if digits else None,
                 phone_digits=digits or None,
                 plate=plate,
@@ -170,7 +170,10 @@ class CrmService(ServiceBase):
         """La búsqueda del operario: por patente, el auto, su cliente y su último trabajo. Una
         patente sin letras ni números (o el centinela `SIN000`) no identifica a nadie: 404."""
         await self._enter()
-        normalized = normalize_plate(plate_raw)
+        try:
+            normalized = normalize_plate(plate_raw)
+        except InvalidPlateError:  # más de 10 caracteres: no es una patente, no hay a quién mostrar
+            normalized = None
         vehicle = (
             await VehicleRepository(self._session).find_by_plate(normalized, self._tenant_id)
             if normalized is not None
@@ -297,7 +300,7 @@ class CrmService(ServiceBase):
             vehicle.color = (changes["color"] or "").strip() or None
         if "notes" in changes:
             vehicle.notes = notes
-        if changes.get("vehicle_size_id") is not None:
+        if "vehicle_size_id" in changes:  # `null` limpia el tamaño habitual
             vehicle.vehicle_size_id = changes["vehicle_size_id"]
         try:
             async with guarded_savepoint(

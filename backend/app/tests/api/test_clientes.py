@@ -209,7 +209,11 @@ async def test_la_busqueda_del_operario_por_patente(client, cookies_a, lav):
         nada = await client.get("/v1/vehicles/lookup", params={"plate": patente}, cookies=cookies_a)
         assert nada.status_code == 404
     larga = await client.get("/v1/vehicles/lookup", params={"plate": "A" * 11}, cookies=cookies_a)
-    assert larga.status_code == 422
+    assert larga.status_code == 404  # más de 10 caracteres: no es una patente
+    demasiado = await client.get(
+        "/v1/vehicles/lookup", params={"plate": "A" * 21}, cookies=cookies_a
+    )
+    assert demasiado.status_code == 422
     sin_patente = await client.get("/v1/vehicles/lookup", cookies=cookies_a)
     assert sin_patente.status_code == 422
 
@@ -369,3 +373,22 @@ async def test_b_no_ve_ni_toca_los_clientes_de_a_y_el_404_es_identico(
     )
     assert cruce.status_code == 404
     assert datetime.now(UTC) > T
+
+
+async def test_el_csv_neutraliza_una_patente_que_arranca_como_formula(client, cookies_a, lav):
+    cliente = await _cliente(lav, "Con Patente Rara", "11 5555-0020")
+    auto = await _auto(lav, "AB 999 CD", dueno=cliente)
+    r = await client.patch(
+        f"/v1/vehicles/{auto.id}", json={"plate": "=HYPERLINK(1)"}, cookies=cookies_a
+    )
+    assert r.status_code == 200 and r.json()["plate"] == "=HYPERLINK(1)"
+    csv = await client.get("/v1/customers/export.csv", cookies=cookies_a)
+    assert ",'=HYPERLINK(1)," in csv.text and ",=HYPERLINK(1)," not in csv.text
+
+
+async def test_el_tamano_habitual_se_limpia_con_null_por_http(client, cookies_a, lav):
+    auto = await _auto(lav, "CD 777 EF")
+    r = await client.patch(
+        f"/v1/vehicles/{auto.id}", json={"vehicle_size_id": None}, cookies=cookies_a
+    )
+    assert r.status_code == 200 and r.json()["vehicle_size_id"] is None

@@ -10,7 +10,7 @@ que `%` no devuelve a todos los clientes. El nombre se compara sin tildes ni may
 """
 
 import uuid
-from collections.abc import Collection
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
@@ -34,6 +34,9 @@ _ACCENTS = {
     "á": "a", "é": "e", "í": "i", "ó": "o", "ú": "u", "ü": "u", "ñ": "n",
     "Á": "A", "É": "E", "Í": "I", "Ó": "O", "Ú": "U", "Ü": "U", "Ñ": "N",
 }  # fmt: skip
+
+
+_PUNCTUATION = ("'", "’", "-", ".")
 
 
 @dataclass(frozen=True, slots=True)
@@ -60,6 +63,9 @@ def folded(column: Any) -> ColumnElement[str]:
     expr: Any = column
     for accented, plain in _ACCENTS.items():
         expr = func.replace(expr, accented, plain)
+    # `O'Brien` se encuentra como `obrien`; `López-García` y `S.A.`, por sus palabras.
+    for punct in _PUNCTUATION:
+        expr = func.replace(expr, punct, "")
     return func.lower(expr)
 
 
@@ -77,7 +83,7 @@ class CrmRepository:
         self,
         tenant_id: uuid.UUID,
         *,
-        name: str | None,
+        name_words: Sequence[str],
         e164: str | None,
         phone_digits: str | None,
         plate: str | None,
@@ -86,8 +92,14 @@ class CrmRepository:
     ) -> tuple[list[Customer], int]:
         """Clientes vivos que coinciden por nombre, teléfono o patente (cualquiera de las tres)."""
         conditions: list[ColumnElement[bool]] = []
-        if name:
-            conditions.append(folded(Customer.name).contains(name, autoescape=True))
+        if name_words:
+            # Cada palabra de la búsqueda tiene que estar en el nombre, en cualquier orden:
+            # `lopez-garcia`, `Ana  Maria` y `S.A.` se encuentran aunque el nombre guarde la
+            # puntuación y los espacios como se tipearon (la columna no se pliega igual que
+            # `domain.search.normalize`, que colapsa todo lo que no es alfanumérico).
+            conditions.append(
+                and_(*(folded(Customer.name).contains(w, autoescape=True) for w in name_words))
+            )
         if e164:
             conditions.append(Customer.phone_e164 == e164)
         if phone_digits and len(phone_digits) >= MIN_PHONE_DIGITS:

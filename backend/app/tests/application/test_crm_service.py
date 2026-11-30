@@ -19,7 +19,7 @@ from app.application.services.customer_service import CustomerService, VehicleSe
 from app.application.services.errors import NotFoundError
 from app.application.services.vehicle_catalog_service import VehicleCatalogService
 from app.domain.enums import Channel, JobStatus
-from app.domain.exceptions import GuardFailedError, InvalidPlateError
+from app.domain.exceptions import GuardFailedError
 from app.domain.vehicle_catalog import VehicleBodyType
 from app.tests.application._armado import PRECIO_FIJO, Lavadero, T, armar
 
@@ -105,9 +105,10 @@ async def test_buscar_por_patente_en_cualquier_formato_y_por_prefijo(lav):
 async def test_un_comodin_del_usuario_no_devuelve_a_todos(lav):
     await _cliente(lav, "Pedro Sosa", "11 5555-0006")
     await _cliente(lav, "Sofía Vega", "11 5555-0007")
-    for comodin in ("%", "_", "%%", "a%o", "_____"):
-        pagina = await crm(lav).search(comodin, **LIMITE)
-        assert pagina.total <= 1, comodin  # solo si el texto literal aparece en algún nombre
+    # Ni `%` ni `_` llegan a la base como comodín: o no dejan ninguna palabra que buscar, o se
+    # buscan como lo que quedan (la letra `z`, que ningún nombre tiene).
+    for comodin in ("%", "_", "%%", "_____", "z%", "%z_"):
+        assert (await crm(lav).search(comodin, **LIMITE)).total == 0, comodin
 
 
 async def test_sin_texto_lista_a_todos_por_nombre_y_pagina(lav):
@@ -307,7 +308,7 @@ async def test_una_patente_inexistente_o_sin_patente_es_404(lav):
     for texto in ("ZZ 000 ZZ", "SIN000", "---", "000000"):
         with pytest.raises(NotFoundError):
             await crm(lav).lookup_vehicle(texto)
-    with pytest.raises(InvalidPlateError):
+    with pytest.raises(NotFoundError):  # más de 10 caracteres: no es una patente
         await crm(lav).lookup_vehicle("A" * 11)
 
 
@@ -381,3 +382,42 @@ async def test_la_exportacion_trae_a_todos_con_sus_estadisticas(lav):
     assert truncado is False and por_nombre["Fede Cano"].stats.washes == 1
     assert por_nombre["Cliente Uno"].stats.washes == 0
     assert datetime.now(UTC) > T
+
+
+# ── Revisión de código del PR 7.2 (hallazgos de /code-review) ────────────────
+
+
+async def test_buscar_por_nombre_con_puntuacion_y_espacios_repetidos(lav):
+    """El nombre se guarda como se tipeó; la búsqueda tiene que encontrarlo igual."""
+    lopez = await _cliente(lav, "López-García", "11 5555-0101")
+    sa = await _cliente(lav, "Transporte S.A.", "11 5555-0102")
+    ana = await _cliente(lav, "Ana  María", "11 5555-0103")
+    obrien = await _cliente(lav, "O'Brien", "11 5555-0104")
+    casos = {
+        "lopez-garcia": lopez,
+        "lopez garcia": lopez,
+        "garcia lopez": lopez,  # en cualquier orden
+        "LÓPEZ GARCÍA": lopez,
+        "s.a.": sa,
+        "transporte": sa,
+        "ana maria": ana,
+        "maria ana": ana,
+        "o'brien": obrien,
+        "obrien": obrien,  # sin el apóstrofo también
+        "lopezgarcia": lopez,  # y sin el guión
+    }
+    for texto, esperado in casos.items():
+        assert esperado.name in _nombres(await crm(lav).search(texto, **LIMITE)), texto
+    # Una palabra de más que no está en el nombre descarta al cliente.
+    assert "López-García" not in _nombres(await crm(lav).search("lopez garcia perez", **LIMITE))
+
+
+async def test_el_tamano_habitual_se_puede_limpiar_con_null(lav):
+    auto = await _auto(lav, "AA 321 BB")
+    assert auto.vehicle_size_id == lav.auto
+    limpio = await crm(lav).update_vehicle(auto.id, {"vehicle_size_id": None})
+    assert limpio.vehicle_size_id is None
+    vuelto = await crm(lav).update_vehicle(auto.id, {"vehicle_size_id": lav.suv})
+    assert vuelto.vehicle_size_id == lav.suv
+    sin_tocar = await crm(lav).update_vehicle(auto.id, {"color": "Azul"})
+    assert sin_tocar.vehicle_size_id == lav.suv  # si la clave no viene, no cambia

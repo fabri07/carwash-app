@@ -367,3 +367,14 @@ de caja. Columnas: nombre, teléfono, email, patentes, lavados, facturado (centa
 (7.1) y `CrmRepository` (7.2): los dos PR salen en paralelo de `main` y no pueden depender uno del otro.
 Se unifica en un refactor chico después de mergear los dos. Los casos adversariales (volumen, búsqueda con
 miles de clientes) son de T3.
+
+**15.9 Revisión de código (`/code-review high`, 1 ronda + 1 de arreglos).** Arreglados, todos con test:
+**(importante)** buscar por nombre fallaba con puntuación o espacios repetidos (`López-García`,
+`Transporte S.A.`, `Ana  María`): la consulta se plegaba con `normalize` y la columna no. Ahora la búsqueda
+es por **palabras** (cada una tiene que estar en el nombre, en cualquier orden) y la columna también
+ignora apóstrofos, guiones y puntos (`obrien` encuentra a `O'Brien`). **(importante)** `PATCH /vehicles`
+ignoraba `vehicle_size_id: null`: ahora limpia el tamaño habitual, como marca, modelo y color.
+**(importante)** el CSV de clientes escapaba nombre y email pero no la columna de patentes, y la patente
+guarda lo tipeado (llega por la reserva pública): ahora también pasa por el escape de fórmulas.
+**(menor)** `GET /vehicles/lookup` con más de 10 caracteres es 404 (no es una patente), no 422, igual que la
+búsqueda (§15.3); con más de 20, 422 por el largo del parámetro.

@@ -415,7 +415,7 @@ async def _job_de_a_terminado(repo: Any, a: "Lavadero") -> None:
 async def _crm_buscar(repo: Any, a: "Lavadero", t: uuid.UUID) -> list[Any]:
     # B tiene su propio cliente con el mismo patrón de nombre: se mira que no aparezca el de A.
     clientes, _ = await repo.search(
-        t, name="cliente", e164=None, phone_digits=None, plate=None, limit=500, offset=0
+        t, name_words=["cliente"], e164=None, phone_digits=None, plate=None, limit=500, offset=0
     )
     return [c for c in clientes if c.id == a.ids["customers"]]
 
@@ -423,7 +423,7 @@ async def _crm_buscar(repo: Any, a: "Lavadero", t: uuid.UUID) -> list[Any]:
 async def _crm_buscar_por_patente(repo: Any, a: "Lavadero", t: uuid.UUID) -> list[Any]:
     clientes, _ = await repo.search(
         t,
-        name=None,
+        name_words=[],
         e164=None,
         phone_digits=None,
         plate=a.claves["plate"],

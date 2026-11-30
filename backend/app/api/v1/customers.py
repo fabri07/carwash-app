@@ -135,7 +135,7 @@ async def export_customers(user: ReporterUser, session: DbSession) -> Response:
                 _safe(c.name),
                 c.phone_e164 or "",
                 _safe(c.email),
-                " ".join(v.plate or "" for v, _ in card.vehicles).strip(),
+                _safe(" ".join(v.plate or "" for v, _ in card.vehicles).strip()),
                 s.washes,
                 s.invoiced_cents,
                 _pesos(s.invoiced_cents),
