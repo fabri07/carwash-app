@@ -34,10 +34,16 @@ from sqlalchemy import func, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 import app.persistence.repositories as paquete_repos
-from app.domain.enums import BookingStatus, CancellationClassification, DepositStatus
+from app.domain.enums import (
+    BookingStatus,
+    CancellationClassification,
+    DepositStatus,
+    JobStatus,
+)
 from app.domain.void import VoidReason
 from app.persistence.db.base import Base
 from app.persistence.models.agenda import Booking
+from app.persistence.models.job import Job
 from app.persistence.repositories.base import BaseRepository, Page
 from app.tests.conftest import make_tenant
 from app.tests.security._poblar_dominio import INICIO_TURNO, RECETAS, _Contexto, tablas_tenant
@@ -69,7 +75,8 @@ REPOS_BASE: list[type[BaseRepository[Any]]] = [
 #: Repositorios que NO heredan de `BaseRepository` y que este archivo cubre a mano.
 #: `JobEventRepository`: `job_events` es append-only, sin anulación (X8).
 #: `DayRepository`: solo lecturas de la agenda del día (F6), sin modelo propio.
-REPOS_SIN_BASE_CUBIERTOS = {"JobEventRepository", "DayRepository"}
+#: `CrmRepository`: consultas de clientes y vehículos (F7), agregados sin modelo propio.
+REPOS_SIN_BASE_CUBIERTOS = {"JobEventRepository", "DayRepository", "CrmRepository"}
 #: Métodos del repositorio sin base que pasan por los tests genéricos de lectura.
 GENERICOS_SIN_BASE = {("JobEventRepository", "get_by_id"), ("JobEventRepository", "list_by_tenant")}
 
@@ -393,6 +400,76 @@ async def _contado(n: Awaitable[int], id_: uuid.UUID) -> Any:
 
 
 #: Cada caso recibe (repo, datos de A, tenant con el que se pregunta).
+# ── F7 · clientes y vehículos: las consultas agregadas ──────────────────────
+
+
+async def _job_de_a_terminado(repo: Any, a: "Lavadero") -> None:
+    """El job sembrado de A (con su cliente) pasa a `FINALIZADO`: control positivo de las stats."""
+    await repo._session.execute(
+        update(Job)
+        .where(Job.id == a.ids["jobs"])
+        .values(status=JobStatus.FINALIZADO, finished_at=INICIO_TURNO)
+    )
+
+
+async def _crm_buscar(repo: Any, a: "Lavadero", t: uuid.UUID) -> list[Any]:
+    # B tiene su propio cliente con el mismo patrón de nombre: se mira que no aparezca el de A.
+    clientes, _ = await repo.search(
+        t, name="cliente", e164=None, phone_digits=None, plate=None, limit=500, offset=0
+    )
+    return [c for c in clientes if c.id == a.ids["customers"]]
+
+
+async def _crm_buscar_por_patente(repo: Any, a: "Lavadero", t: uuid.UUID) -> list[Any]:
+    clientes, _ = await repo.search(
+        t,
+        name=None,
+        e164=None,
+        phone_digits=None,
+        plate=a.claves["plate"],
+        limit=500,
+        offset=0,
+    )
+    return [c for c in clientes if c.id == a.ids["customers"]]
+
+
+async def _crm_buscar_las_dos(repo: Any, a: "Lavadero", t: uuid.UUID) -> list[Any]:
+    por_nombre = await _crm_buscar(repo, a, t)
+    return por_nombre + await _crm_buscar_por_patente(repo, a, t)
+
+
+async def _crm_listar(repo: Any, a: "Lavadero", t: uuid.UUID) -> list[Any]:
+    clientes, _ = await repo.list_all(t, limit=500, offset=0)
+    return [c for c in clientes if c.id == a.ids["customers"]]
+
+
+async def _crm_autos_del_cliente(repo: Any, a: "Lavadero", t: uuid.UUID) -> list[Any]:
+    por_cliente = await repo.vehicles_of(t, [a.ids["customers"]])
+    return [v for lista in por_cliente.values() for v, _primario in lista]
+
+
+async def _crm_estadisticas(repo: Any, a: "Lavadero", t: uuid.UUID) -> list[Any]:
+    await _job_de_a_terminado(repo, a)
+    stats = await repo.stats(t, [a.ids["customers"]])
+    cliente = a.ids["customers"]
+    return [SimpleNamespace(id=cliente)] if cliente in stats and stats[cliente].debt_cents else []
+
+
+async def _crm_historial(repo: Any, a: "Lavadero", t: uuid.UUID) -> list[Any]:
+    filas, _ = await repo.history(t, a.ids["customers"], limit=50, offset=0)
+    return [f.job for f in filas]
+
+
+async def _crm_ultimo_trabajo(repo: Any, a: "Lavadero", t: uuid.UUID) -> list[Any]:
+    fila = await repo.last_job_of_vehicle(t, a.ids["vehicles"])
+    return [fila.job] if fila is not None else []
+
+
+async def _crm_servicios(repo: Any, a: "Lavadero", t: uuid.UUID) -> list[Any]:
+    nombres = await repo.service_names(t, [a.ids["jobs"]])
+    return [SimpleNamespace(id=a.ids["jobs"])] if nombres else []
+
+
 CASOS_PROPIOS: dict[tuple[str, str], Caso] = {
     ("BookingRepository", "lock_expired_holds"): lambda r, a, t: r.lock_expired_holds(
         a.ids["resources"], MUY_TARDE, t
@@ -451,6 +528,17 @@ CASOS_PROPIOS: dict[tuple[str, str], Caso] = {
     ("CashMovementRepository", "find_by_payment"): lambda r, a, t: r.find_by_payment(
         a.ids["payments"], t
     ),
+    ("CrmRepository", "search"): _crm_buscar_las_dos,
+    ("CrmRepository", "list_all"): _crm_listar,
+    ("CrmRepository", "vehicles_of"): _crm_autos_del_cliente,
+    ("CrmRepository", "active_links"): lambda r, a, t: r.active_links(t, a.ids["customers"]),
+    ("CrmRepository", "customers_of_vehicle"): lambda r, a, t: r.customers_of_vehicle(
+        t, a.ids["vehicles"]
+    ),
+    ("CrmRepository", "stats"): _crm_estadisticas,
+    ("CrmRepository", "history"): _crm_historial,
+    ("CrmRepository", "last_job_of_vehicle"): _crm_ultimo_trabajo,
+    ("CrmRepository", "service_names"): _crm_servicios,
     ("UserRepository", "get_active"): lambda r, a, t: r.get_active(a.ids["users"], t),
     ("UserRepository", "list_staff"): _equipo_de_a,
     ("PermissionProfileRepository", "count_alive_staff"): _perfil_en_uso,

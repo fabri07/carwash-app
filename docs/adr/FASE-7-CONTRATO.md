@@ -317,3 +317,53 @@ historial.
 - Fusión de clientes duplicados, baja de clientes, importación masiva, etiquetas y segmentos.
 - Facturación electrónica / comprobantes fiscales.
 - Reparto de la bolsa de propinas por empleado (F7B lo registra como pago a empleados).
+
+---
+
+## 15. Adenda del PR 7.2 (backend de clientes y vehículos) — decisiones al construir
+
+Lo que el contrato dejó abierto o contradecía el código, resuelto con lo conservador. Nada de esto
+cambia las decisiones del dueño (§0). Sin migración: `customers`, `vehicles` y `customer_vehicles`
+ya existían.
+
+**15.1 "Lavado cobrado" exige saldo ≤ 0 también en `COBRADO` (§5.4).** El contrato lo decía
+asimétrico ("`COBRADO`, o `RETIRADO` con saldo ≤ 0") y a la vez que anular un cobro saca al job de la
+definición sin reabrirlo. Un `COBRADO` al que le anularon el cobro (adenda C3 de la F3) conserva el
+estado y debe plata: no es un lavado cobrado. La definición queda una sola, **job vivo en `COBRADO` o
+`RETIRADO` con saldo derivado ≤ 0**, y F7C la reusa para los sellos. La deuda de ese job aparece en la
+ficha. El saldo sale solo de los pagos del servicio (M4): una propina no mueve lavados, facturado ni
+deuda.
+
+**15.2 Búsqueda (§5.5).** Se aplican las tres condiciones en OR sobre clientes **vivos**:
+nombre sin tildes ni mayúsculas (plegado en SQL con `replace` antes de `lower`, que en SQLite es solo
+ASCII), teléfono (el E.164 exacto si el texto normaliza, o sufijo desde 6 dígitos sobre `phone_e164`) y
+patente (exacta, o por prefijo desde 3 caracteres, solo de autos con vínculo vigente: un auto sin
+cliente no trae a nadie). El `%` y el `_` del usuario se escapan (`autoescape`). Un texto de más de 10
+caracteres (un teléfono, un nombre largo) no puede ser una patente: se descarta esa condición en vez de
+fallar. Sin texto, lista todos por nombre.
+
+**15.3 Hallazgo al construir.** `normalize_plate` levanta `InvalidPlateError` con más de 10 caracteres,
+y buscar por `+54 9 351 000-0001` la dejaba escapar. Lo cazó el test de búsqueda por teléfono; ahora la
+búsqueda lo trata como "no es patente".
+
+**15.4 Corregir un auto valida todo antes de asignar nada.** Una corrección rechazada (patente repetida,
+modelo de otra marca, texto de más de 40 caracteres) no deja el vehículo a medio modificar en la sesión.
+Que el modelo sea de la marca lo valida la aplicación (la FK compuesta no puede, F4.4). `null` en marca,
+modelo, color, tamaño o patente limpia el dato (sin patente, el auto queda anónimo).
+
+**15.5 Códigos de error.** Se suman `PHONE_TAKEN` y `PLATE_TAKEN` al catálogo (409). Un teléfono que no
+es un móvil argentino válido es 422 `INVALID_PHONE` (el existente del turnero): **una escritura nunca
+adivina**, a diferencia de `resolve_by_phone` que guarda lo tipeado en `phone_raw`. Un cliente o auto
+ajeno o inexistente es el mismo 404.
+
+**15.6 Vínculos.** Vincular es idempotente; con `is_primary` deja a los demás como secundarios.
+Desvincular cierra la vigencia (`valid_to`) y el auto sigue existiendo; sin vínculo vigente, 404.
+
+**15.7 CSV de clientes.** `REPORTES_VER`, con BOM, `X-Truncated` y el mismo escape de fórmulas que el
+de caja. Columnas: nombre, teléfono, email, patentes, lavados, facturado (centavos y pesos con coma),
+última visita y deuda.
+
+**15.8 Diferido, con motivo.** La subconsulta de "pagado por job" está duplicada entre `CashRepository`
+(7.1) y `CrmRepository` (7.2): los dos PR salen en paralelo de `main` y no pueden depender uno del otro.
+Se unifica en un refactor chico después de mergear los dos. Los casos adversariales (volumen, búsqueda con
+miles de clientes) son de T3.

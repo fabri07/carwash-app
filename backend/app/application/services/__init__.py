@@ -20,6 +20,7 @@ from app.application.services.booking_service import (
     Rescheduled,
 )
 from app.application.services.catalog_service import CatalogService, check_price
+from app.application.services.crm_service import CrmService
 from app.application.services.customer_service import (
     CustomerResolution,
     CustomerService,
@@ -45,6 +46,7 @@ __all__ = [
     "BookingInboxService",
     "BookingService",
     "CatalogService",
+    "CrmService",
     "CustomerResolution",
     "CustomerService",
     "DayView",
