@@ -392,6 +392,8 @@ nada; un cliente con 2 incidencias queda en lista de espera sin seña.
 
 ## Fase 6 — Agenda interna y operación rápida
 
+> **Completa** (2026-11-30): PRs #27–#30 mergeados y checkpoint T4 hecho en staging (modo avión y carga retrospectiva).
+
 **El corazón del producto y el diferenciador más difícil de copiar.**
 
 KPI de producto, medido en test: **menos de 10 segundos para registrar una acción operativa.**
