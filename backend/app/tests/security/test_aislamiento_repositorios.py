@@ -467,8 +467,8 @@ async def _caja_deudas(repo: Any, a: "Lavadero", t: uuid.UUID) -> list[Any]:
 
 async def _caja_deuda_total(repo: Any, a: "Lavadero", t: uuid.UUID) -> list[Any]:
     await _terminar_job_de_a(repo, a)
-    _suma, cuantos, _generado = await repo.debt_totals(t, _DESDE, _HASTA)
-    return _solo_id(cuantos, a.ids["jobs"])
+    totales = await repo.debt_totals(t, _DESDE, _HASTA)
+    return _solo_id(totales.count, a.ids["jobs"])
 
 
 async def _caja_cierres_del_dia(repo: Any, a: "Lavadero", t: uuid.UUID) -> list[Any]:

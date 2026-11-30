@@ -619,3 +619,29 @@ async def test_el_motivo_de_la_anulacion_no_pasa_el_largo_de_las_notas(lav):
     corto = await _cerrar(lav, _k(), business_date=DIA + timedelta(days=1), notes="nota breve")
     anulado_corto = await lav.caja.void_closing(corto.id, reason="Error")
     assert anulado_corto.notes == "nota breve [anulado: Error]"
+
+
+async def test_el_debe_se_separa_en_mostrador_y_mora(lav):
+    """Hallazgo de la revisión: un `FINALIZADO` con saldo es un cliente que todavía no pasó por el
+    mostrador; la mora es lo que ya salió debiendo (retirado, o cobrado con un cobro anulado)."""
+    en_el_mostrador = await lav.finalizado()  # FINALIZADO, debe 2_000_000: todavía no es mora
+    # Un cliente con un servicio ya pagado puede retirar con deuda (adenda C2 de la F3).
+    previo = await lav.finalizado(await lav.walk_in(cliente=lav.cliente))
+    await lav.jobs.record_payment(previo.id, lav.pago(PRECIO))
+    retirado_debiendo = await lav.finalizado(await lav.walk_in(cliente=lav.cliente))
+    await lav.jobs.pick_up(retirado_debiendo.id, idempotency_key=_k(), occurred_at=T)
+    cobrado_y_anulado = await lav.finalizado()
+    pago = await lav.jobs.record_payment(cobrado_y_anulado.id, lav.pago(PRECIO))
+    await lav.jobs.void_payment(
+        pago.id, idempotency_key=_k(), occurred_at=T, reason="Error de carga"
+    )
+    dia = await lav.caja.day(DIA)
+    assert dia.pending_cents == 3 * PRECIO and dia.debtors == 3  # todo el "debe" (contrato F6)
+    assert dia.arrears_cents == 2 * PRECIO and dia.arrears_debtors == 2  # la mora
+    deudas = await lav.caja.debts(limit=50, offset=0)
+    estados = {x.row.job.id: x.row.job.status for x in deudas.lines}
+    assert estados == {
+        en_el_mostrador.id: JobStatus.FINALIZADO,
+        retirado_debiendo.id: JobStatus.RETIRADO,
+        cobrado_y_anulado.id: JobStatus.COBRADO,
+    }

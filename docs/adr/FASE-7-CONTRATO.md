@@ -169,7 +169,7 @@ silencio (la trampa de las tres normalizaciones): normaliza con `domain/phone.py
 | **Facturado** | Σ `total_agreed` de jobs vivos en `FINALIZADO`/`COBRADO`/`RETIRADO` con `finished_at` en el día local (D7-5). No incluye propinas. |
 | **Cobrado** | Σ pagos vivos `SEÑA` + `SALDO` − `DEVOLUCION` con `occurred_at` en el día. Incluye señas de turnos de otros días (plata que entró hoy). **Sin propinas.** |
 | **Propinas** | Σ pagos vivos `PROPINA` con `occurred_at` en el día. |
-| **Pendiente** | Σ saldos > 0 de jobs facturables **hoy mismo** (al momento de la consulta), de cualquier fecha: el "debe" acumulado. Además `pending_generated_cents` = la parte de jobs del día. |
+| **Pendiente** | Σ saldos > 0 de jobs facturables **hoy mismo** (al momento de la consulta), de cualquier fecha: el "debe" acumulado. Además `pending_generated_cents` = la parte de jobs del día y `arrears_cents` = la **mora** (la parte que ya salió del mostrador: `COBRADO`/`RETIRADO` con saldo). |
 | **Comisiones** | Σ `commission_cents` de pagos vivos `SEÑA`/`SALDO`/`PROPINA` del día (D7-4: las de `DEVOLUCION` van aparte, informativas). |
 | **Caja del día (por medio)** | Σ entradas − Σ salidas de `cash_movements` vivos del día, **incluye propinas**. |
 | **Neto del día** | Caja del día − comisiones. |
@@ -376,7 +376,8 @@ se relee por clave y el perdedor recibe el cierre ganador. Un reenvío con otros
 anulado, es 409 `CONFLICT` (no devuelve el cierre viejo). `close` exige un medio vivo (uno dado de baja es
 404). El motivo de la anulación ya no pasa el largo de las notas (se recorta la nota, no el motivo). El
 cierre sintético del seed ahora cuadra con lo esperado (no muestra un faltante falso).
-**Sin cambio, con motivo:** el "debe" cuenta los `FINALIZADO` con saldo > 0 y no solo los `COBRADO`/
-`RETIRADO` con deuda. Es lo que dice el contrato de la F6 (§5: "el job queda `FINALIZADO` con saldo > 0,
-visible en la agenda como 'debe'") y D7-5; separar "trabajo todavía en el mostrador" de "se fue debiendo"
-es una decisión de producto, no un bug, y se retoma si el dueño la pide en el checkpoint.
+**El "debe" se separa en mostrador y mora.** El "debe" sigue contando los `FINALIZADO` con saldo > 0
+(contrato de la F6 §5 y D7-5), pero mezclaba un cliente que todavía no pasó por el mostrador con uno que se
+fue debiendo. `GET /cash/day` suma `arrears_cents` y `arrears_debtors` (la **mora**: `COBRADO`/`RETIRADO` con
+saldo, o sea retirado debiendo o cobrado con un cobro anulado) y cada renglón de `GET /cash/debts` trae su
+`status` (`FINALIZADO` = en el mostrador). `pending_cents` y `debtors` no cambian de significado.

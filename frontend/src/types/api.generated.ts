@@ -2119,6 +2119,10 @@ export interface components {
         };
         /** CashDayResponse */
         CashDayResponse: {
+            /** Arrears Cents */
+            arrears_cents: number;
+            /** Arrears Debtors */
+            arrears_debtors: number;
             /** Cash Cents */
             cash_cents: number;
             /** Collected Cents */
@@ -2378,6 +2382,7 @@ export interface components {
             job_id: string;
             /** Paid Cents */
             paid_cents: number;
+            status: components["schemas"]["JobStatus"];
             /** Total Cents */
             total_cents: number;
             /** Vehicle Plate */

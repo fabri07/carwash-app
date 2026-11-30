@@ -36,6 +36,21 @@ class BreakdownRow:
     commission_cents: int
 
 
+#: Un job en estos estados ya salió del mostrador: lo que debe es mora, no un cobro en curso.
+ARREARS_STATUSES = (JobStatus.COBRADO, JobStatus.RETIRADO)
+
+
+@dataclass(frozen=True, slots=True)
+class DebtTotals:
+    total_cents: int
+    count: int
+    #: De los jobs terminados en el rango pedido.
+    generated_cents: int
+    #: La parte del total que es mora (`COBRADO`/`RETIRADO` con saldo).
+    arrears_cents: int
+    arrears_count: int
+
+
 @dataclass(frozen=True, slots=True)
 class DebtRow:
     job: Job
@@ -249,31 +264,27 @@ class CashRepository:
 
     async def debt_totals(
         self, tenant_id: uuid.UUID, start: datetime, end: datetime
-    ) -> tuple[int, int, int]:
-        """(Σ deuda, cantidad de deudores, Σ deuda de los jobs terminados en el rango)."""
-        stmt, balance = self._debts_stmt(tenant_id)
+    ) -> "DebtTotals":
+        """Σ y cantidad del "debe", lo generado por los jobs terminados en el rango y la parte que
+        ya es **mora** (el job se retiró, o quedó cobrado y le anularon el cobro)."""
+        stmt, _ = self._debts_stmt(tenant_id)
         sub = stmt.subquery()
+        generated = case(
+            (and_(sub.c.finished_at >= start, sub.c.finished_at < end), sub.c.balance), else_=0
+        )
+        arrears = sub.c.status.in_(ARREARS_STATUSES)
         row = (
             await self._session.execute(
                 select(
                     func.coalesce(func.sum(sub.c.balance), 0),
                     func.count(),
-                    func.coalesce(
-                        func.sum(
-                            case(
-                                (
-                                    and_(sub.c.finished_at >= start, sub.c.finished_at < end),
-                                    sub.c.balance,
-                                ),
-                                else_=0,
-                            )
-                        ),
-                        0,
-                    ),
+                    func.coalesce(func.sum(generated), 0),
+                    func.coalesce(func.sum(case((arrears, sub.c.balance), else_=0)), 0),
+                    func.coalesce(func.sum(case((arrears, 1), else_=0)), 0),
                 )
             )
         ).one()
-        return int(row[0]), int(row[1]), int(row[2])
+        return DebtTotals(*(int(v) for v in row))
 
     # ── Cierres ───────────────────────────────────────────────────────────────
 

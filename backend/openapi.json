@@ -1070,6 +1070,14 @@
       },
       "CashDayResponse": {
         "properties": {
+          "arrears_cents": {
+            "title": "Arrears Cents",
+            "type": "integer"
+          },
+          "arrears_debtors": {
+            "title": "Arrears Debtors",
+            "type": "integer"
+          },
           "cash_cents": {
             "title": "Cash Cents",
             "type": "integer"
@@ -1149,6 +1157,8 @@
           "pending_cents",
           "pending_generated_cents",
           "debtors",
+          "arrears_cents",
+          "arrears_debtors",
           "methods",
           "uses_closings"
         ],
@@ -1771,6 +1781,9 @@
             "title": "Paid Cents",
             "type": "integer"
           },
+          "status": {
+            "$ref": "#/components/schemas/JobStatus"
+          },
           "total_cents": {
             "title": "Total Cents",
             "type": "integer"
@@ -1789,6 +1802,7 @@
         },
         "required": [
           "job_id",
+          "status",
           "finished_at",
           "customer_id",
           "customer_name",

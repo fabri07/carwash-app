@@ -228,6 +228,8 @@ async def test_el_resumen_del_dia_por_http(client, cookies_a, lav):
     assert dia["commissions_cents"] == 100_000  # 5 % del crédito; la propina fue en efectivo
     assert dia["net_cents"] == dia["cash_cents"] - dia["commissions_cents"]
     assert dia["pending_cents"] == PRECIO_FIJO and dia["debtors"] == 1
+    # El que debe sigue en el mostrador (FINALIZADO): todavía no es mora.
+    assert dia["arrears_cents"] == 0 and dia["arrears_debtors"] == 0
     assert {m["label"] for m in dia["methods"]} == {"Efectivo", "Crédito"}
     assert all(isinstance(v, int) for v in (dia["cash_cents"], dia["net_cents"]))  # M9
 
@@ -339,6 +341,7 @@ async def test_la_bolsa_de_propinas_y_la_deuda_por_http(client, cookies_a, lav):
     assert deudas.status_code == 200
     pagina = deudas.json()
     assert pagina["total"] == 1 and pagina["items"][0]["balance_cents"] == PRECIO_FIJO
+    assert pagina["items"][0]["status"] == "FINALIZADO"
     assert pagina["items"][0]["total_cents"] == PRECIO_FIJO and pagina["has_more"] is False
 
 

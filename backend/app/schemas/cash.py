@@ -14,7 +14,7 @@ from app.application.services.cash_service import (
     TipLine,
     TipsBag,
 )
-from app.domain.enums import CashDirection, CashMovementKind, PaymentKind
+from app.domain.enums import CashDirection, CashMovementKind, JobStatus, PaymentKind
 from app.persistence.models.money import CashClosing
 from app.schemas.bookings import MAX_AMOUNT_CENTS
 from app.schemas.catalog import _Body
@@ -99,6 +99,10 @@ class CashDayResponse(CamelModel):
     pending_cents: int
     pending_generated_cents: int
     debtors: int
+    #: La parte del "debe" que ya es mora (retirados o cobrados con un cobro anulado): lo que
+    #: queda es trabajo todavía en el mostrador.
+    arrears_cents: int
+    arrears_debtors: int
     methods: list[MethodCashResponse]
     #: Hay algún cierre en la historia: recién ahí "sin cerrar" es un aviso.
     uses_closings: bool
@@ -119,6 +123,8 @@ class CashDayResponse(CamelModel):
             pending_cents=d.pending_cents,
             pending_generated_cents=d.pending_generated_cents,
             debtors=d.debtors,
+            arrears_cents=d.arrears_cents,
+            arrears_debtors=d.arrears_debtors,
             methods=[MethodCashResponse.of(m) for m in d.methods],
             uses_closings=d.uses_closings,
         )
@@ -226,6 +232,8 @@ class TipsBagResponse(CamelModel):
 
 class DebtResponse(CamelModel):
     job_id: uuid.UUID
+    #: `FINALIZADO` = todavía en el mostrador; `COBRADO`/`RETIRADO` = mora.
+    status: JobStatus
     finished_at: dt.datetime | None
     customer_id: uuid.UUID | None
     customer_name: str | None
@@ -239,6 +247,7 @@ class DebtResponse(CamelModel):
         j = d.row.job
         return cls(
             job_id=j.id,
+            status=j.status,
             finished_at=j.finished_at,
             customer_id=j.customer_id,
             customer_name=d.customer_name,

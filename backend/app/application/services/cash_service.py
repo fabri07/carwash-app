@@ -109,6 +109,10 @@ class DaySummary:
     pending_cents: int
     pending_generated_cents: int
     debtors: int
+    #: La parte del "debe" que ya es mora: el job se retiró (o quedó cobrado y le anularon el
+    #: cobro) y debe plata. El resto es trabajo todavía en el mostrador.
+    arrears_cents: int
+    arrears_debtors: int
     methods: list[MethodCash]
     #: Hay algún cierre en la historia del negocio: recién ahí "sin cerrar" es un aviso.
     uses_closings: bool
@@ -250,7 +254,7 @@ class CashService(ServiceBase):
             key=lambda x: (x.label, str(x.payment_method_id)),
         )
         invoiced, invoiced_jobs = await repo.invoiced(self._tenant_id, start, end)
-        pending, debtors, generated = await repo.debt_totals(self._tenant_id, start, end)
+        debt = await repo.debt_totals(self._tenant_id, start, end)
         return DaySummary(
             day=day,
             timezone=tenant.timezone,
@@ -261,9 +265,11 @@ class CashService(ServiceBase):
             commissions_cents=commissions,
             refund_commission_cents=refund_commission,
             cash_cents=cash,
-            pending_cents=pending,
-            pending_generated_cents=generated,
-            debtors=debtors,
+            pending_cents=debt.total_cents,
+            pending_generated_cents=debt.generated_cents,
+            debtors=debt.count,
+            arrears_cents=debt.arrears_cents,
+            arrears_debtors=debt.arrears_count,
             methods=methods,
             uses_closings=await repo.any_closing(self._tenant_id),
         )
@@ -395,7 +401,8 @@ class CashService(ServiceBase):
         repo = CashRepository(self._session)
         now = utcnow()
         # El rango es irrelevante acá (solo se usan la suma y la cuenta de todos los deudores).
-        total_cents, count, _ = await repo.debt_totals(self._tenant_id, now, now)
+        totals = await repo.debt_totals(self._tenant_id, now, now)
+        total_cents, count = totals.total_cents, totals.count
         rows = await repo.debts(self._tenant_id, limit=limit, offset=offset)
         inbox = InboxBookingRepository(self._session)
         customers: dict[uuid.UUID, Customer] = await inbox.customers(
