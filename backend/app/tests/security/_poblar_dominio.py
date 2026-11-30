@@ -339,6 +339,18 @@ RECETAS: dict[str, Receta] = {
         "idempotency_key": f"caja-{c.tag}",
         "notes": "sintético",
     },
+    # ── F7 · cierre de caja ──
+    "cash_closings": lambda c: {
+        "business_date": INICIO_TURNO.date(),
+        "payment_method_id": c["payment_methods"],
+        "opening_cents": 0,
+        "expected_cents": SENA_CENTS,
+        "counted_cents": SENA_CENTS,
+        "difference_cents": 0,
+        "notes": "sintético",
+        "actor_user_id": c["users"],
+        "idempotency_key": f"cierre-{c.tag}",
+    },
 }
 
 

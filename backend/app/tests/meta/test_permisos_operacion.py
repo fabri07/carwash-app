@@ -24,6 +24,9 @@ ESPERADO = {
     ("POST", "/v1/jobs/retrospective"): Permission.JOBS_OPERAR,
     ("POST", "/v1/jobs/{id}/payments"): Permission.COBROS_REGISTRAR,
     ("POST", "/v1/jobs/{id}/payments/{payment_id}/void"): Permission.COBROS_ANULAR,
+    # F7 (FASE-7-CONTRATO §3.1): la propina y "cobrar y entregar" son cobros.
+    ("POST", "/v1/jobs/{id}/tips"): Permission.COBROS_REGISTRAR,
+    ("POST", "/v1/jobs/{id}/charge-and-deliver"): Permission.COBROS_REGISTRAR,
     ("POST", "/v1/bookings/manual"): Permission.TURNOS_GESTIONAR,
     ("GET", "/v1/agenda/day"): Permission.AGENDA_VER,
 }

@@ -56,7 +56,7 @@ from app.application.services.errors import (
 )
 from app.domain.booking_state import BookingAction, next_booking_status
 from app.domain.delay import arrival_delay_min
-from app.domain.deposit import balance_due, net_paid, total_agreed
+from app.domain.deposit import SERVICE_PAYMENT_KINDS, balance_due, net_paid, total_agreed
 from app.domain.enums import (
     Channel,
     DirtLevel,
@@ -125,10 +125,16 @@ _E = JobEventType
 _SETTLED_STATUSES = frozenset({_J.COBRADO, _J.RETIRADO})
 #: Un cliente con un job en estos estados ya tuvo un servicio: puede retirar con deuda (C2).
 _PREVIOUS_SERVICE_STATUSES = frozenset({_J.COBRADO, _J.RETIRADO})
+#: La propina se deja con el trabajo terminado (F7, D7-1).
+_TIP_STATUSES = frozenset({_J.FINALIZADO, _J.COBRADO, _J.RETIRADO})
 
 
 def settled_key(key: str) -> str:
     return f"{key}:settled"
+
+
+def pickup_key(key: str) -> str:
+    return f"{key}:pickup"
 
 
 def retained_key(key: str) -> str:
@@ -847,10 +853,15 @@ class JobService(ServiceBase):
         require_instant(payment.occurred_at)
         if kind == PaymentKind.SENA:
             raise GuardFailedError("a deposit is recorded on the booking, not on the job")
+        if kind not in SERVICE_PAYMENT_KINDS:
+            raise GuardFailedError("a tip is recorded with record_tip, not as a payment (M4)")
         job = await self._lock_job(job_id)
         event = await self._replay(key, job.id, _E.PAYMENT_RECORDED)
         if event is not None:
-            return await self._payment_of(event)
+            replayed = await self._payment_of(event)
+            if replayed.kind not in SERVICE_PAYMENT_KINDS:
+                raise IdempotencyKeyReusedError(key)
+            return replayed
         apply_event(job.status, _E.PAYMENT_RECORDED)
         await self._check_amount(job, kind, payment.amount_cents)
         method = await self._require(
@@ -879,6 +890,114 @@ class JobService(ServiceBase):
         await self._settle_if_paid(job, key, payment.occurred_at)
         await self._session.flush()
         return recorded
+
+    async def record_tip(self, job_id: uuid.UUID, payment: PaymentInput) -> Payment:
+        """Una propina (D-013, D7-1): un cobro **aparte** del servicio, con su medio y su comisión.
+
+        Entra a la caja pero **no** toca el total, el saldo, lo pagado ni el estado del job y
+        nunca dispara `JOB_SETTLED` (M4). Vale con el trabajo terminado (`FINALIZADO`, `COBRADO`,
+        `RETIRADO`): se puede dejar después de cobrar. No lleva guarda de importe: una propina no
+        tiene tope.
+        """
+        await self._enter()
+        key = require_key(payment.idempotency_key)
+        require_instant(payment.occurred_at)
+        job = await self._lock_job(job_id)
+        event = await self._replay(key, job.id, _E.PAYMENT_RECORDED)
+        if event is not None:
+            replayed = await self._payment_of(event)
+            if replayed.kind != PaymentKind.PROPINA:
+                raise IdempotencyKeyReusedError(key)
+            return replayed
+        if job.status not in _TIP_STATUSES:
+            raise GuardFailedError(f"a tip is recorded on a finished job, not on {job.status}")
+        method = await self._require(
+            PaymentMethodRepository(self._session), payment.payment_method_id
+        )
+        recorded = await create_payment(
+            self._session,
+            self._tenant_id,
+            self._actor(),
+            method,
+            payment,
+            kind=PaymentKind.PROPINA,
+            job_id=job.id,
+        )
+        await self._record(
+            job,
+            _E.PAYMENT_RECORDED,
+            key=key,
+            occurred_at=payment.occurred_at,
+            metadata={
+                "payment_id": str(recorded.id),
+                "amount_cents": recorded.amount_cents,
+                "kind": PaymentKind.PROPINA.value,
+            },
+        )
+        await self._session.flush()
+        return recorded
+
+    async def charge_and_deliver(
+        self,
+        job_id: uuid.UUID,
+        *,
+        idempotency_key: str,
+        occurred_at: datetime,
+        payment_method_id: uuid.UUID,
+        amount_cents: int | None = None,
+        reference: str | None = None,
+        tip_amount_cents: int | None = None,
+        tip_payment_method_id: uuid.UUID | None = None,
+    ) -> Job:
+        """ "Cobrar y entregar" (R-N6, D7-2): cobra el saldo, la propina opcional y retira, en una
+        sola transacción.
+
+        El cobro del lavado es **exactamente el saldo** (`amount_cents` ausente = el saldo; si
+        viene, tiene que coincidir): un cobro parcial va por `record_payment` y no entrega.
+        Con el saldo en 0 (ya pagado con la seña) no crea cobro: la propina y el retiro sí.
+        Las claves derivan de la del llamador (`:saldo`, `:tip`, `:pickup`): reenviar la acción
+        entera no duplica nada (M1). Desde `FINALIZADO` o `COBRADO`; un saldo a favor no se
+        entrega (primero se devuelve).
+        """
+        await self._enter()
+        key = require_key(idempotency_key)
+        require_instant(occurred_at)
+        if (tip_amount_cents is None) != (tip_payment_method_id is None):
+            raise GuardFailedError("a tip needs both its amount and its payment method")
+        job = await self._lock_job(job_id)
+        if await self._replay(pickup_key(key), job.id, _E.JOB_PICKED_UP) is not None:
+            return job
+        apply_event(job.status, _E.JOB_PICKED_UP)  # 409 antes de tocar nada
+        balance = await self._balance(job)
+        if amount_cents is not None and amount_cents != balance:
+            raise GuardFailedError(
+                f"charge-and-deliver collects exactly the balance {max(balance, 0)}: {amount_cents}"
+            )
+        if balance < 0:
+            raise GuardFailedError("a job with a credit balance is refunded before pick-up")
+        if balance > 0:
+            await self.record_payment(
+                job.id,
+                PaymentInput(
+                    amount_cents=balance,
+                    payment_method_id=payment_method_id,
+                    idempotency_key=f"{key}:saldo",
+                    occurred_at=occurred_at,
+                    reference=reference,
+                ),
+            )
+        if tip_amount_cents is not None and tip_payment_method_id is not None:
+            await self.record_tip(
+                job.id,
+                PaymentInput(
+                    amount_cents=tip_amount_cents,
+                    payment_method_id=tip_payment_method_id,
+                    idempotency_key=f"{key}:tip",
+                    occurred_at=occurred_at,
+                ),
+            )
+        await self.pick_up(job.id, idempotency_key=pickup_key(key), occurred_at=occurred_at)
+        return job
 
     async def _check_amount(self, job: Job, kind: PaymentKind, amount_cents: int) -> None:
         """Guardas de importe de `record_payment` (F1 y F8). El importe `<= 0` lo rechaza
@@ -945,6 +1064,7 @@ class JobService(ServiceBase):
         payment = await self._payments.get_for_update(payment_id, self._tenant_id)
         if payment is None:
             raise GuardFailedError("the payment is already voided")
+        is_tip = payment.kind == PaymentKind.PROPINA
         await void_payment_row(self._session, self._tenant_id, payment, void_reason)
         await self._record(
             job,
@@ -957,7 +1077,8 @@ class JobService(ServiceBase):
                 "reason": cleaned,
             },
         )
-        await self._settle_if_paid(job, key, occurred_at)
+        if not is_tip:  # la propina nunca toca el saldo ni dispara JOB_SETTLED (M4)
+            await self._settle_if_paid(job, key, occurred_at)
         await self._session.flush()
         return payment
 

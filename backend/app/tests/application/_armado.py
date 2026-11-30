@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.application.services import (
     AgendaService,
     BookingService,
+    CashService,
     CatalogService,
     CustomerService,
     DepositResolutionService,
@@ -82,6 +83,10 @@ class Lavadero:
     @property
     def jobs(self) -> JobService:
         return JobService(self.session, self.tenant_id, self.owner_id)
+
+    @property
+    def caja(self) -> CashService:
+        return CashService(self.session, self.tenant_id, self.owner_id)
 
     @property
     def operacion(self) -> OperationService:

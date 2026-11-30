@@ -144,6 +144,19 @@ async def test_expire_holds_con_el_puesto_de_a_no_vence_nada(esc: Escenario) -> 
     assert vencido.status == BookingStatus.VENCIDO
 
 
+async def test_movimientos_filtrando_por_el_medio_de_a_no_trae_nada(esc: Escenario) -> None:
+    """`CashService.movements*` con el medio de pago de A: B no ve ni una fila de A."""
+    desde, hasta = T.date() - timedelta(days=30), T.date() + timedelta(days=30)
+    medio = esc.ids_a["efectivo"]
+    ajena = await esc.b.caja.movements(desde, hasta, payment_method_id=medio, limit=500, offset=0)
+    assert ajena.rows == [] and ajena.total == 0
+    csv_ajeno = await esc.b.caja.movements_for_csv(desde, hasta, payment_method_id=medio)
+    assert csv_ajeno.rows == [] and not csv_ajeno.truncated
+    # Control positivo: con el tenant A, el mismo filtro sí trae sus movimientos.
+    propia = await esc.a.caja.movements(desde, hasta, payment_method_id=medio, limit=500, offset=0)
+    assert propia.total > 0
+
+
 async def test_intentar_reporta_el_rechazo_de_la_base_como_el_error_real(esc: Escenario) -> None:
     """Si la base rechaza (un `IntegrityError`), `_intentar` lo devuelve tal cual: no lo tapa
     un `PendingRollbackError` del flush posterior."""

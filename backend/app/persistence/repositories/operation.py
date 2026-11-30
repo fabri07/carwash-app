@@ -11,6 +11,7 @@ from datetime import datetime
 from sqlalchemy import and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.domain.deposit import SERVICE_PAYMENT_KINDS
 from app.domain.enums import BookingStatus
 from app.persistence.models.agenda import Booking
 from app.persistence.models.catalog import Resource
@@ -116,13 +117,18 @@ class DayRepository:
     async def job_payments(
         self, tenant_id: uuid.UUID, job_ids: Collection[uuid.UUID]
     ) -> dict[uuid.UUID, list[Payment]]:
-        """Todos los pagos de cada job, anulados incluidos (el saldo descarta los anulados)."""
+        """Los pagos **del servicio** de cada job, anulados incluidos (el saldo descarta los
+        anulados). La propina no viene acá: `net_paid` la rechaza (M4)."""
         found: dict[uuid.UUID, list[Payment]] = {}
         if not job_ids:
             return found
         result = await self._session.scalars(
             select(Payment)
-            .where(Payment.tenant_id == tenant_id, Payment.job_id.in_(tuple(job_ids)))
+            .where(
+                Payment.tenant_id == tenant_id,
+                Payment.job_id.in_(tuple(job_ids)),
+                Payment.kind.in_(SERVICE_PAYMENT_KINDS),
+            )
             .order_by(Payment.job_id, Payment.occurred_at, Payment.id)
         )
         for payment in result.all():

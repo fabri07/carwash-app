@@ -111,6 +111,17 @@ async def armar_a(lv: Lavadero) -> Ids:
     cobrado = await lv.finalizado()
     await lv.jobs.record_payment(cobrado.id, lv.pago(PRECIO_FIJO))
     ids["job_cobrado"] = cobrado.id
+    # F7: un cierre de caja vivo de A (para `void_closing`).
+    ids["cierre"] = (
+        await lv.caja.close(
+            business_date=T.date() + timedelta(days=3),
+            payment_method_id=lv.efectivo,
+            opening_cents=0,
+            counted_cents=0,
+            notes=None,
+            idempotency_key=k(),
+        )
+    ).id
     # Turno a las T (puesto 1), llegó 30' tarde: cancelable por demora con tolerancia 20.
     ids["job_turno_presente"] = (await lv.recibido(llegada=T + timedelta(minutes=30))).id
     otra_hora = T + timedelta(hours=8)
@@ -333,6 +344,45 @@ INTENTOS: dict[str, Intento] = {
         "payment_methods",
         lambda lv, ib, x: lv.jobs.record_payment(ib["job_finalizado"], lv.pago(1_000, medio=x)),
         "JobService.record_payment:payment.payment_method_id",
+    ),
+    "job.record_tip": Intento(
+        "job_finalizado",
+        "jobs",
+        lambda lv, ib, x: lv.jobs.record_tip(x, lv.pago(1_000)),
+        "JobService.record_tip",
+    ),
+    "job.record_tip.medio": Intento(
+        "efectivo",
+        "payment_methods",
+        lambda lv, ib, x: lv.jobs.record_tip(ib["job_finalizado"], lv.pago(1_000, medio=x)),
+        "JobService.record_tip:payment.payment_method_id",
+    ),
+    "job.charge_and_deliver": Intento(
+        "job_finalizado",
+        "jobs",
+        lambda lv, ib, x: lv.jobs.charge_and_deliver(
+            x, idempotency_key=k(), occurred_at=T, payment_method_id=ib["efectivo"]
+        ),
+        "JobService.charge_and_deliver",
+    ),
+    "cash.close": Intento(
+        "efectivo",
+        "payment_methods",
+        lambda lv, ib, x: lv.caja.close(
+            business_date=T.date() + timedelta(days=4),
+            payment_method_id=x,
+            opening_cents=0,
+            counted_cents=0,
+            notes=None,
+            idempotency_key=k(),
+        ),
+        "CashService.close",
+    ),
+    "cash.void_closing": Intento(
+        "cierre",
+        "cash_closings",
+        lambda lv, ib, x: lv.caja.void_closing(x, reason="Cargado dos veces"),
+        "CashService.void_closing",
     ),
     "job.void_payment": Intento(
         "pago",
@@ -978,6 +1028,8 @@ INTENTOS: dict[str, Intento] = {
 #: con dónde se cubren.
 CUBIERTAS_APARTE: dict[str, str] = {
     "BookingService.expire_holds": "test_expire_holds_con_el_puesto_de_a_no_vence_nada",
+    "CashService.movements": "test_movimientos_filtrando_por_el_medio_de_a_no_trae_nada",
+    "CashService.movements_for_csv": "test_movimientos_filtrando_por_el_medio_de_a_no_trae_nada",
 }
 
 

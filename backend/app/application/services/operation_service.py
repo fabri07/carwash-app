@@ -120,6 +120,8 @@ class JobDetail:
     customer: Customer | None
     vehicle: Vehicle | None
     payments: list[Payment]
+    #: Aparte del saldo (M4): entran a la caja, no al total del servicio.
+    tips: list[Payment]
     booking_code: str | None
     total_cents: int
     paid_cents: int
@@ -309,6 +311,7 @@ class OperationService(ServiceBase):
             customer=customers.get(job.customer_id) if job.customer_id else None,
             vehicle=vehicles.get(job.vehicle_id),
             payments=payments,
+            tips=await PaymentRepository(self._session).list_tips_for_job(job.id, self._tenant_id),
             booking_code=booking.code if booking is not None else None,
             total_cents=total,
             paid_cents=net_paid(lines),

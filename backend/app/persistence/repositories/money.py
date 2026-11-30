@@ -40,6 +40,19 @@ class PaymentRepository(BaseRepository[Payment]):
         )
         return list(result.all())
 
+    async def list_tips_for_job(self, job_id: uuid.UUID, tenant_id: uuid.UUID) -> list[Payment]:
+        """Las propinas del job (anuladas incluidas), aparte del saldo (M4)."""
+        result = await self._session.scalars(
+            select(Payment)
+            .where(
+                Payment.job_id == job_id,
+                Payment.tenant_id == tenant_id,
+                Payment.kind == PaymentKind.PROPINA,
+            )
+            .order_by(Payment.occurred_at, Payment.id)
+        )
+        return list(result.all())
+
     async def list_for_booking(self, booking_id: uuid.UUID, tenant_id: uuid.UUID) -> list[Payment]:
         result = await self._session.scalars(
             select(Payment)

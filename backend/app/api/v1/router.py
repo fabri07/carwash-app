@@ -9,6 +9,7 @@ from app.api.v1 import (
     bookings,
     branding,
     cancellations,
+    cash,
     catalog,
     jobs,
     onboarding,
@@ -52,3 +53,4 @@ api_router.include_router(jobs.manual_bookings, prefix="/bookings", tags=["Turno
 api_router.include_router(bookings.incident_marks, prefix="/incident-marks", tags=["Turnos"])
 api_router.include_router(cancellations.router, prefix="/cancellations", tags=["Turnos"])
 api_router.include_router(jobs.router, prefix="/jobs", tags=["Operación"])
+api_router.include_router(cash.router, prefix="/cash", tags=["Caja"])
