@@ -8,6 +8,8 @@ import pytest
 from app.domain.deposit import (
     DEPOSIT_CLOSED_STATUSES,
     DEPOSIT_OPEN_CASE_STATUSES,
+    NON_SERVICE_PAYMENT_KINDS,
+    SERVICE_PAYMENT_KINDS,
     PaymentLine,
     balance_due,
     check_resolution_requirements,
@@ -189,3 +191,20 @@ def test_deposit_required():
 def test_deposit_required_rechaza_precio_no_positivo():
     with pytest.raises(InvalidAmountError):
         deposit_required(0, 3000)
+
+
+# --- la propina (F7) nunca es parte del servicio ------------------------------------
+
+
+def test_cada_tipo_de_pago_esta_clasificado_como_del_servicio_o_no():
+    """Agregar un `PaymentKind` obliga a decidir de qué lado cae (M4 de FASE-7-CONTRATO)."""
+    assert set(PaymentKind) == SERVICE_PAYMENT_KINDS | NON_SERVICE_PAYMENT_KINDS
+    assert not SERVICE_PAYMENT_KINDS & NON_SERVICE_PAYMENT_KINDS
+
+
+@pytest.mark.parametrize("kind", ["PROPINA", "AJUSTE", "OTRO"])
+def test_net_paid_rechaza_un_tipo_que_no_es_del_servicio(kind):
+    with pytest.raises(InvalidAmountError):
+        net_paid([(kind, 100, False)])
+    with pytest.raises(InvalidAmountError):
+        balance_due(1_000, [(K.SALDO, 400, False), (kind, 100, False)])

@@ -8,6 +8,7 @@ import uuid
 
 from sqlalchemy import select
 
+from app.domain.deposit import SERVICE_PAYMENT_KINDS
 from app.domain.enums import PaymentKind
 from app.persistence.models.money import CashMovement, Payment
 from app.persistence.repositories.base import BaseRepository, one_or_none
@@ -26,10 +27,15 @@ class PaymentRepository(BaseRepository[Payment]):
         )
 
     async def list_for_job(self, job_id: uuid.UUID, tenant_id: uuid.UUID) -> list[Payment]:
-        """Todos los pagos del job, anulados incluidos (el saldo los descarta por `voided`)."""
+        """Los pagos **del servicio** del job (`SERVICE_PAYMENT_KINDS`), anulados incluidos (el
+        saldo los descarta por `voided`). La propina no viene acá: nunca entra en el saldo."""
         result = await self._session.scalars(
             select(Payment)
-            .where(Payment.job_id == job_id, Payment.tenant_id == tenant_id)
+            .where(
+                Payment.job_id == job_id,
+                Payment.tenant_id == tenant_id,
+                Payment.kind.in_(SERVICE_PAYMENT_KINDS),
+            )
             .order_by(Payment.occurred_at, Payment.id)
         )
         return list(result.all())
