@@ -371,7 +371,7 @@ describe("Pantalla operativa: KPI de toques (FASE-6-CONTRATO)", () => {
     sv.recordPayment.mockResolvedValue(job({ status: "COBRADO", balance_due_cents: 0 }));
     renderUi(<JobPageClient id="j1" />);
     const t = taps();
-    await t.click(await screen.findByRole("button", { name: /COBRAR/ }));
+    await t.click(await screen.findByRole("button", { name: /^COBRAR \$/ }));
     expect(screen.getByLabelText("Medio de pago")).toHaveValue("m1"); // efectivo
     await t.click(screen.getByRole("button", { name: /CONFIRMAR COBRO/ }));
     await waitFor(() => expect(sv.recordPayment).toHaveBeenCalledTimes(1));
@@ -441,7 +441,7 @@ describe("Pantalla operativa: estados, permisos y errores", () => {
     unmount();
     sv.getJob.mockResolvedValue(job({ status: "FINALIZADO" }));
     renderUi(<JobPageClient id="j1" />);
-    expect(await screen.findByRole("button", { name: /COBRAR/ })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: /^COBRAR \$/ })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "RETIRAR" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "INICIAR" })).not.toBeInTheDocument();
   });
@@ -451,7 +451,7 @@ describe("Pantalla operativa: estados, permisos y errores", () => {
     sv.getJob.mockResolvedValue(job({ status: "FINALIZADO" }));
     const { unmount } = renderUi(<JobPageClient id="j1" />);
     await screen.findByText("Cliente Demo · AA000AA");
-    expect(screen.queryByRole("button", { name: /COBRAR/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^COBRAR \$/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "RETIRAR" })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /Recepción completa/ })).not.toBeInTheDocument();
     unmount();
@@ -459,7 +459,7 @@ describe("Pantalla operativa: estados, permisos y errores", () => {
     sv.getJob.mockResolvedValue(job({ status: "FINALIZADO" }));
     renderUi(<JobPageClient id="j1" />);
     expect(await screen.findByRole("button", { name: "RETIRAR" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /COBRAR/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^COBRAR \$/ })).not.toBeInTheDocument();
   });
 
   it("'Cancelar por demora' aparece solo desde cancel_delay_from y es un botón manual", async () => {
@@ -497,7 +497,7 @@ describe("Pantalla operativa: estados, permisos y errores", () => {
     sv.getJob.mockResolvedValue(job({ status: "FINALIZADO" }));
     sv.recordPayment.mockRejectedValue(apiError(422, "VALIDATION_ERROR"));
     const { unmount } = renderUi(<JobPageClient id="j1" />);
-    await userEvent.click(await screen.findByRole("button", { name: /COBRAR/ }));
+    await userEvent.click(await screen.findByRole("button", { name: /^COBRAR \$/ }));
     await userEvent.click(screen.getByRole("button", { name: /CONFIRMAR COBRO/ }));
     expect(await screen.findByRole("alert")).toHaveTextContent(/Revisá el cobro/);
     unmount();
@@ -510,7 +510,7 @@ describe("Pantalla operativa: estados, permisos y errores", () => {
     sv.getJob.mockResolvedValue(job({ status: "FINALIZADO" }));
     sv.recordPayment.mockResolvedValue(job({ status: "FINALIZADO", balance_due_cents: 1_000_000 }));
     renderUi(<JobPageClient id="j1" />);
-    await userEvent.click(await screen.findByRole("button", { name: /COBRAR/ }));
+    await userEvent.click(await screen.findByRole("button", { name: /^COBRAR \$/ }));
     const importe = screen.getByLabelText("Importe");
     await userEvent.clear(importe);
     await userEvent.type(importe, "30.000");
@@ -742,7 +742,7 @@ describe("H2: dos cobros sin señal no se pisan", () => {
     sv.recordPayment.mockRejectedValue(networkError());
     renderUi(<JobPageClient id="j1" />);
     const cobrar = async (importe: string) => {
-      await userEvent.click(await screen.findByRole("button", { name: /^COBRAR/ }));
+      await userEvent.click(await screen.findByRole("button", { name: /^COBRAR \$/ }));
       const campo = screen.getByLabelText("Importe");
       await userEvent.clear(campo);
       await userEvent.type(campo, importe);
@@ -821,7 +821,7 @@ describe("Última ronda de revisión", () => {
       sv.getJob.mockResolvedValue(job({ status }));
       const { unmount } = renderUi(<JobPageClient id="j1" />);
       await screen.findByText("Cliente Demo · AA000AA");
-      expect(!!screen.queryByRole("button", { name: /^COBRAR/ })).toBe(visible);
+      expect(!!screen.queryByRole("button", { name: /^COBRAR \$/ })).toBe(visible);
       unmount();
     }
   });
@@ -844,7 +844,7 @@ describe("Última ronda de revisión", () => {
     sv.getJob.mockResolvedValue(job({ status: "FINALIZADO" }));
     sv.recordPayment.mockRejectedValue(networkError());
     renderUi(<JobPageClient id="j1" />);
-    await userEvent.click(await screen.findByRole("button", { name: /^COBRAR/ }));
+    await userEvent.click(await screen.findByRole("button", { name: /^COBRAR \$/ }));
     const field = screen.getByLabelText("Importe");
     await userEvent.clear(field);
     await userEvent.type(field, "5.000");
@@ -858,7 +858,7 @@ describe("Última ronda de revisión", () => {
     });
     await waitFor(() => expect(sv.getJob.mock.calls.length).toBeGreaterThan(1));
     expect(screen.getByText(/Debe \$ 15\.000,00/)).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: /^COBRAR/ }));
+    await userEvent.click(screen.getByRole("button", { name: /^COBRAR \$/ }));
     await userEvent.click(screen.getByRole("button", { name: /CONFIRMAR COBRO/ }));
     await waitFor(() => expect(useOfflineQueueStore.getState().items).toHaveLength(2));
     expect(useOfflineQueueStore.getState().items.map((i) => i.dedupeKey)).toEqual([
@@ -1334,7 +1334,7 @@ describe("Targets táctiles ≥ 44 px (A8)", () => {
       }),
     );
     renderUi(<JobPageClient id="j1" />);
-    await userEvent.click(await screen.findByRole("button", { name: /COBRAR/ }));
+    await userEvent.click(await screen.findByRole("button", { name: /^COBRAR \$/ }));
     expect(undersizedControls(document.body)).toEqual([]);
     await userEvent.click(screen.getByRole("button", { name: "Anular cobro" }));
     await screen.findByRole("dialog");

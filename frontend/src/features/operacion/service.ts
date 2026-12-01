@@ -10,6 +10,8 @@ import type {
   OccurredBody,
   PaymentBody,
   ReceiveBody,
+  TipBody,
+  ChargeAndDeliverBody,
   RetrospectiveBody,
   VoidPaymentBody,
 } from "./types";
@@ -58,6 +60,20 @@ export async function cancelDelay(id: string, body: CancelDelayBody, key: string
 
 export async function recordPayment(id: string, body: PaymentBody, key: string): Promise<Job> {
   return (await api.post<Job>(`/jobs/${id}/payments`, body, withKey(key))).data;
+}
+
+/** Propina de un job terminado (D7-1): su propio medio; no cambia el saldo ni el estado. */
+export async function recordTip(id: string, body: TipBody, key: string): Promise<Job> {
+  return (await api.post<Job>(`/jobs/${id}/tips`, body, withKey(key))).data;
+}
+
+/** "Cobrar y entregar" (D7-2): saldo, propina opcional y retiro en una transacción. */
+export async function chargeAndDeliver(
+  id: string,
+  body: ChargeAndDeliverBody,
+  key: string,
+): Promise<Job> {
+  return (await api.post<Job>(`/jobs/${id}/charge-and-deliver`, body, withKey(key))).data;
 }
 
 export async function voidPayment(

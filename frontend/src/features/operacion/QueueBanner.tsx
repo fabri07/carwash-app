@@ -14,6 +14,8 @@ const ACTION_LABELS: Record<string, string> = {
   [KINDS.pickUp]: "el retiro",
   [KINDS.cancelDelay]: "la cancelación por demora",
   [KINDS.pay]: "el cobro",
+  [KINDS.tip]: "la propina",
+  [KINDS.chargeDeliver]: "el cobro y la entrega",
   [KINDS.void]: "la anulación del cobro",
   [KINDS.inspection]: "la recepción",
   [KINDS.retrospective]: "la carga del trabajo",

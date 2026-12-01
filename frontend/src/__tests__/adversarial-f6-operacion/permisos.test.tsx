@@ -145,7 +145,7 @@ describe("Acciones del job según permiso", () => {
     ["INICIAR", { status: "PRESENTE" }, "JOBS_OPERAR", "INICIAR"],
     ["FINALIZAR", { status: "EN_PROCESO" }, "JOBS_OPERAR", "FINALIZAR"],
     ["RETIRAR", { status: "COBRADO", balance_due_cents: 0 }, "JOBS_OPERAR", "RETIRAR"],
-    ["COBRAR", { status: "FINALIZADO" }, "COBROS_REGISTRAR", /^COBRAR/],
+    ["COBRAR", { status: "FINALIZADO" }, "COBROS_REGISTRAR", /^COBRAR \$/],
   ];
   it.each(cases)("%s: está con su permiso y NO está sin él", async (_n, over, perm, name) => {
     server = createServer([job(over)]);
@@ -164,13 +164,13 @@ describe("Acciones del job según permiso", () => {
     server = createServer([job({ status: "FINALIZADO" })]);
     loginAs(["AGENDA_VER", "COBROS_REGISTRAR"]);
     const a = renderUi(<JobPageClient id="j1" />);
-    expect(await screen.findByRole("button", { name: /^COBRAR/ })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: /^COBRAR \$/ })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "RETIRAR" })).toBeNull();
     a.unmount();
     loginAs(["AGENDA_VER", "JOBS_OPERAR"]);
     renderUi(<JobPageClient id="j1" />);
     expect(await screen.findByRole("button", { name: "RETIRAR" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /^COBRAR/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^COBRAR \$/ })).toBeNull();
   });
 
   it("Anular cobro exige COBROS_ANULAR; la recepción completa exige JOBS_OPERAR", async () => {

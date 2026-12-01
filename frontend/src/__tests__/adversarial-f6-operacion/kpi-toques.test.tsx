@@ -99,7 +99,7 @@ describe("KPI de toques sobre la UI real", () => {
   it("COBRAR = exactamente 2 toques (abrir y confirmar), con el medio por defecto y sin importe", async () => {
     server.jobs.set("j1", job({ status: "FINALIZADO" }));
     renderUi(<JobPageClient id="j1" />);
-    await tap(await screen.findByRole("button", { name: /^COBRAR/ }));
+    await tap(await screen.findByRole("button", { name: /^COBRAR \$/ }));
     await tap(await screen.findByRole("button", { name: /CONFIRMAR COBRO/ }));
     await waitFor(() => expect(server.received).toHaveLength(1));
     expect(taps).toBe(2);
@@ -113,7 +113,7 @@ describe("KPI de toques sobre la UI real", () => {
   it("COBRAR parcial sigue siendo abrir + confirmar (escribir no cuenta como toque) y manda el importe en centavos", async () => {
     server.jobs.set("j1", job({ status: "FINALIZADO" }));
     renderUi(<JobPageClient id="j1" />);
-    await tap(await screen.findByRole("button", { name: /^COBRAR/ }));
+    await tap(await screen.findByRole("button", { name: /^COBRAR \$/ }));
     const amount = await screen.findByLabelText("Importe");
     await userEvent.clear(amount);
     await userEvent.type(amount, "5.000");
@@ -127,7 +127,7 @@ describe("KPI de toques sobre la UI real", () => {
     resetUnits({ methods: [method("m9", "GASTOS", "Solo gastos", false), tarjeta] });
     server = createServer([job({ status: "FINALIZADO" })]);
     renderUi(<JobPageClient id="j1" />);
-    await tap(await screen.findByRole("button", { name: /^COBRAR/ }));
+    await tap(await screen.findByRole("button", { name: /^COBRAR \$/ }));
     await tap(await screen.findByRole("button", { name: /CONFIRMAR COBRO/ }));
     await waitFor(() => expect(server.received).toHaveLength(1));
     expect(taps).toBe(2);
@@ -138,7 +138,7 @@ describe("KPI de toques sobre la UI real", () => {
     resetUnits({ methods: [method("m9", "GASTOS", "Solo gastos", false)] });
     server = createServer([job({ status: "FINALIZADO" })]);
     renderUi(<JobPageClient id="j1" />);
-    await tap(await screen.findByRole("button", { name: /^COBRAR/ }));
+    await tap(await screen.findByRole("button", { name: /^COBRAR \$/ }));
     expect(await screen.findByRole("alert")).toHaveTextContent(/No hay un medio de pago/);
     expect(screen.queryByRole("button", { name: /CONFIRMAR COBRO/ })).toBeNull();
     expect(server.attempts).toHaveLength(0);
@@ -148,7 +148,7 @@ describe("KPI de toques sobre la UI real", () => {
     (paymentMethodsApi.list as jest.Mock).mockRejectedValue(new Error("boom"));
     server = createServer([job({ status: "FINALIZADO" })]);
     renderUi(<JobPageClient id="j1" />);
-    const cobrar = await screen.findByRole("button", { name: /^COBRAR/ });
+    const cobrar = await screen.findByRole("button", { name: /^COBRAR \$/ });
     await waitFor(() => expect(paymentMethodsApi.list).toHaveBeenCalled());
     await new Promise((r) => setTimeout(r, 50));
     // Aceptable: el botón anda, o hay un aviso. Inaceptable: botón deshabilitado y silencio.
@@ -175,14 +175,14 @@ describe("KPI de toques sobre la UI real", () => {
     server.jobs.set("j1", job({ status: "FINALIZADO", balance_due_cents: 0 }));
     renderUi(<JobPageClient id="j1" />);
     await screen.findByRole("button", { name: "RETIRAR" });
-    expect(screen.queryByRole("button", { name: /^COBRAR/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^COBRAR \$/ })).toBeNull();
   });
 
   it("efectivo sigue siendo el default aunque venga segundo en la lista", async () => {
     resetUnits({ methods: [tarjeta, efectivo] });
     server = createServer([job({ status: "FINALIZADO" })]);
     renderUi(<JobPageClient id="j1" />);
-    await tap(await screen.findByRole("button", { name: /^COBRAR/ }));
+    await tap(await screen.findByRole("button", { name: /^COBRAR \$/ }));
     await tap(await screen.findByRole("button", { name: /CONFIRMAR COBRO/ }));
     await waitFor(() => expect(server.received).toHaveLength(1));
     expect(server.received[0]!.body.payment_method_id).toBe("m1");

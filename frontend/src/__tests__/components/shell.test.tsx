@@ -134,6 +134,7 @@ describe("activeItem", () => {
       "Inicio",
       "Agenda",
       "Turnos",
+      "Caja",
       "Clientes",
       "Catálogo",
       "Negocio",
@@ -211,10 +212,7 @@ describe("Sidebar", () => {
     expect(screen.queryByRole("link", { name: "Equipo" })).toBeNull();
     expect(screen.queryByText("Configuración")).toBeNull();
 
-    const items = [
-      ...NAV_ITEMS,
-      { label: "Caja", href: "/caja", icon: NAV_ITEMS[0]!.icon, permission: "CAJA_VER" as const },
-    ];
+    const items = NAV_ITEMS;
     const staff = { role: "STAFF" as const };
     expect(visibleNavItems(items, staff, ["COBROS_REGISTRAR"]).map((i) => i.label)).toEqual([
       "Inicio",
@@ -227,11 +225,11 @@ describe("Sidebar", () => {
       "Inicio",
       "Agenda",
       "Turnos",
+      "Caja",
       "Clientes",
       "Catálogo",
       "Negocio",
       "Equipo",
-      "Caja",
     ]);
     expect(visibleNavItems(items, null, []).map((i) => i.label)).toEqual(["Inicio"]);
   });

@@ -10,6 +10,7 @@ export const RESERVED_SLUGS: readonly string[] = [
   "api",
   "app",
   "auth",
+  "caja",
   "cambiar-clave",
   "catalogo",
   "clientes",
