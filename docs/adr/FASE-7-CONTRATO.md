@@ -442,3 +442,18 @@ ignoraba `vehicle_size_id: null`: ahora limpia el tamaño habitual, como marca, 
 guarda lo tipeado (llega por la reserva pública): ahora también pasa por el escape de fórmulas.
 **(menor)** `GET /vehicles/lookup` con más de 10 caracteres es 404 (no es una patente), no 422, igual que la
 búsqueda (§15.3); con más de 20, 422 por el largo del parámetro.
+
+### 15.10 Ronda T3 (tester independiente)
+
+Tres hallazgos, resueltos en la ronda de arreglos:
+
+- **`PATCH` concurrente de teléfono o patente daba 500** en vez de 409: las asignaciones se hacían antes de
+  entrar a `guarded_savepoint` y el flush de `begin_nested()` emitía el UPDATE fuera de la guarda. Ahora
+  se valida todo antes y se asigna dentro del savepoint.
+- **Varios vehículos "principal" en una carrera:** `link_vehicle` toma la fila del cliente como lock.
+- **`0351 15 123-4567` no encontraba a `+54 9 351 123-4567` (§5.5):** la búsqueda quita el `15` local
+  (área de 2 a 4 cifras) y compara el abonado.
+
+Riesgo anotado, sin acción: la búsqueda es un seq scan acotado por negocio (40 a 50 ms con 20.000
+clientes); si escala, `pg_trgm`. Las propinas en las estadísticas de clientes se re-prueban con 7.1 ya
+en `main` (los tests T3 de clientes cubren el resto).

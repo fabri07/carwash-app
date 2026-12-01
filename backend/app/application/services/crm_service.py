@@ -129,7 +129,7 @@ class CrmService(ServiceBase):
                 self._tenant_id,
                 name_words=normalize(text).split(),
                 e164=normalize_phone_ar(text).e164 if digits else None,
-                phone_digits=digits or None,
+                phone_digits=_without_local_15(digits) or None,
                 plate=plate,
                 limit=limit,
                 offset=offset,
@@ -238,35 +238,44 @@ class CrmService(ServiceBase):
         await self._enter()
         repo = CustomerRepository(self._session)
         customer = await self._lock(repo, customer_id)
-        if "name" in changes:
-            customer.name = _clean_name(changes["name"] or "")
-        if "email" in changes:
-            customer.email = (changes["email"] or "").strip() or None
-        if "notes" in changes:
-            customer.notes = _notes(changes["notes"])
-        if "phone" in changes:
-            await self._set_phone(repo, customer, changes["phone"])
+        # Se valida todo antes de asignar y se asigna **dentro** del savepoint: `begin_nested()`
+        # hace flush al entrar, y un UPDATE previo se emitiría fuera de la guarda (una carrera por
+        # el mismo teléfono daría 500 en vez de `PhoneTakenError`).
+        name = _clean_name(changes["name"] or "") if "name" in changes else None
+        email = (changes["email"] or "").strip() or None if "email" in changes else None
+        notes = _notes(changes["notes"]) if "notes" in changes else None
+        phone = (
+            await self._checked_phone(repo, customer, changes["phone"])
+            if "phone" in changes
+            else None
+        )
         try:
             async with guarded_savepoint(self._session, alive_unique("customers", "phone_e164")):
+                if "name" in changes:
+                    customer.name = name  # type: ignore[assignment]
+                if "email" in changes:
+                    customer.email = email
+                if "notes" in changes:
+                    customer.notes = notes
+                if phone is not None:
+                    customer.phone_e164, customer.phone_raw = phone
                 await self._session.flush()
         except SavepointConflictError as exc:
             raise PhoneTakenError("another customer already has that phone") from exc
         return (await self._cards([customer]))[0]
 
-    async def _set_phone(
+    async def _checked_phone(
         self, repo: CustomerRepository, customer: Customer, phone: str | None
-    ) -> None:
+    ) -> tuple[str | None, str | None]:
+        """Teléfono nuevo como `(e164, crudo)`; `(None, None)` si se limpia; rechaza el repetido."""
         if phone is None or not phone.strip():
-            customer.phone_e164 = None
-            customer.phone_raw = None
-            return
+            return None, None
         e164, raw = _phone_of(phone)
         if e164 != customer.phone_e164:
             other = await repo.find_by_phone(e164, self._tenant_id)
             if other is not None and other.id != customer.id:
                 raise PhoneTakenError("another customer already has that phone")
-        customer.phone_e164 = e164
-        customer.phone_raw = raw
+        return e164, raw
 
     # ── Vehículos: corrección y vínculos ──────────────────────────────────────
 
@@ -289,23 +298,23 @@ class CrmService(ServiceBase):
         catalog = await self._checked_catalog(vehicle, changes)
         if changes.get("vehicle_size_id") is not None:
             await self._require(VehicleSizeRepository(self._session), changes["vehicle_size_id"])
-        # A partir de acá no se rechaza nada: se asigna.
-        if plate is not None:
-            vehicle.plate, vehicle.plate_normalized, vehicle.plate_format = plate
-        for field, value in catalog.items():
-            setattr(vehicle, field, value)
-        if "brand_model" in changes:
-            vehicle.brand_model = brand_model
-        if "color" in changes:
-            vehicle.color = (changes["color"] or "").strip() or None
-        if "notes" in changes:
-            vehicle.notes = notes
-        if "vehicle_size_id" in changes:  # `null` limpia el tamaño habitual
-            vehicle.vehicle_size_id = changes["vehicle_size_id"]
+        # A partir de acá no se rechaza nada: se asigna, dentro del savepoint (ver `update`).
         try:
             async with guarded_savepoint(
                 self._session, alive_unique("vehicles", "plate_normalized")
             ):
+                if plate is not None:
+                    vehicle.plate, vehicle.plate_normalized, vehicle.plate_format = plate
+                for field, value in catalog.items():
+                    setattr(vehicle, field, value)
+                if "brand_model" in changes:
+                    vehicle.brand_model = brand_model
+                if "color" in changes:
+                    vehicle.color = (changes["color"] or "").strip() or None
+                if "notes" in changes:
+                    vehicle.notes = notes
+                if "vehicle_size_id" in changes:  # `null` limpia el tamaño habitual
+                    vehicle.vehicle_size_id = changes["vehicle_size_id"]
                 await self._session.flush()
         except SavepointConflictError as exc:
             raise PlateTakenError("another vehicle already has that plate") from exc
@@ -350,6 +359,8 @@ class CrmService(ServiceBase):
         self, customer_id: uuid.UUID, vehicle_id: uuid.UUID, *, is_primary: bool = False
     ) -> CustomerCard:
         await self._enter()
+        # La fila del cliente es el lock: dos altas "principal" en carrera se serializan acá.
+        await self._lock(CustomerRepository(self._session), customer_id)
         link = await VehicleService(
             self._session, self._tenant_id, self._actor_user_id
         ).link_customer(customer_id, vehicle_id, is_primary=is_primary)
@@ -372,6 +383,17 @@ class CrmService(ServiceBase):
         link.valid_to = max(utcnow(), as_aware(link.valid_from) + timedelta(microseconds=1))
         link.is_primary = False
         await self._session.flush()
+
+
+def _without_local_15(digits: str) -> str:
+    """`0351 15 123-4567` y `351 15 123-4567` (el `15` local con área de 2 a 4 cifras): se queda
+    con el abonado, que es el final del E.164 (§5.5). Cualquier otra cosa pasa tal cual."""
+    national = digits[1:] if digits.startswith("0") else digits
+    if len(national) == 12:  # área + `15` + abonado = 12 cifras
+        for area in (2, 3, 4):
+            if national[area : area + 2] == "15":
+                return national[area + 2 :]
+    return digits
 
 
 def _notes(value: str | None) -> str | None:
