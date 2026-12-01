@@ -514,3 +514,24 @@ describe("formatPhone", () => {
     expect(formatPhone(null)).toBe("");
   });
 });
+
+describe("revisión de código: arreglos", () => {
+  it("csvRowCount cuenta registros y no líneas: una nota con saltos no infla el total", () => {
+    const csv = 'nombre,notas\r\nAna,"linea 1\r\nlinea 2"\r\nLuis,ok\r\n';
+    expect(csvRowCount(csv)).toBe(2);
+  });
+
+  it("un auto sin patente se puede corregir: el esquema admite la patente vacía", async () => {
+    const { vehicleSchema, toVehiclePatch, vehicleDefaults } = await import(
+      "@/features/clientes/schemas"
+    );
+    const before = vehicleDefaults({
+      plate: null,
+      brand_model: null,
+      color: null,
+    } as unknown as CustomerVehicle);
+    const next = { ...before, color: "Rojo" };
+    expect(vehicleSchema.safeParse(next).success).toBe(true);
+    expect(toVehiclePatch(next, before)).toEqual({ color: "Rojo" });
+  });
+});

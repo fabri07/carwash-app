@@ -49,7 +49,8 @@ export function toPatchPayload(v: CustomerInput, before: CustomerInput): Custome
 }
 
 export const vehicleSchema = z.object({
-  plate: z.string().trim().min(1, "Falta la patente").max(20, "Máximo 20 caracteres"),
+  // Vacía es válida: hay autos sin patente (`SIN000`) y hay que poder corregirles el color.
+  plate: z.string().trim().max(20, "Máximo 20 caracteres"),
   brand_model: z.string().trim().max(40, "Máximo 40 caracteres"),
   color: z.string().trim().max(40, "Máximo 40 caracteres"),
 });

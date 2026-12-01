@@ -13,8 +13,21 @@ export const EXPORT_ROW_LIMIT = 10_000;
 
 /** Filas de datos de un CSV (sin la cabecera ni la línea vacía final). */
 export function csvRowCount(csv: string): number {
-  const lines = csv.split("\r\n").filter((l) => l.length > 0);
-  return Math.max(0, lines.length - 1);
+  // Registros, no líneas: un campo entre comillas puede traer saltos de línea (notas).
+  let records = 0;
+  let inQuotes = false;
+  let hasContent = false;
+  for (const ch of csv) {
+    if (ch === '"') inQuotes = !inQuotes;
+    if (ch === "\n" && !inQuotes) {
+      if (hasContent) records += 1;
+      hasContent = false;
+    } else if (ch !== "\r") {
+      hasContent = true;
+    }
+  }
+  if (hasContent) records += 1;
+  return Math.max(0, records - 1);
 }
 
 /**
@@ -41,8 +54,11 @@ export function ExportCsvButton() {
       const a = document.createElement("a");
       a.href = url;
       a.download = `clientes-${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(a);
       a.click();
-      URL.revokeObjectURL(url);
+      a.remove();
+      // Safari/iOS arranca la descarga de forma asíncrona: no se libera el blob al instante.
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
       setNotice(
         truncated
           ? {

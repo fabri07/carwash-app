@@ -103,8 +103,18 @@ function SearchScreen() {
   const q = useDebouncedValue(text.trim(), SEARCH_DELAY_MS);
   const latest = useRef({ urlQ, replace: router.replace });
   latest.current = { urlQ, replace: router.replace };
+  // Último `q` que esta pantalla mandó a la URL: si la URL cambia por otro lado (atrás/adelante),
+  // el cuadro de búsqueda la sigue; si cambió por lo que se tipeó, no se pisa lo que se escribe.
+  const pushedQ = useRef(urlQ);
+  useEffect(() => {
+    if (urlQ !== pushedQ.current) {
+      pushedQ.current = urlQ;
+      setText(urlQ);
+    }
+  }, [urlQ]);
   useEffect(() => {
     if (q === latest.current.urlQ) return;
+    pushedQ.current = q;
     latest.current.replace(q ? `/clientes?q=${encodeURIComponent(q)}` : "/clientes");
   }, [q]);
 
@@ -145,7 +155,7 @@ function SearchScreen() {
     );
   } else if (!data) {
     body = <p className="text-sm text-muted-foreground">Buscando…</p>;
-  } else if (data.items.length === 0) {
+  } else if (data.items.length === 0 && data.total === 0) {
     body = (
       <section className="rounded-xl border bg-card">
         <EmptyState
@@ -168,6 +178,11 @@ function SearchScreen() {
         {search.isError && (
           <p role="alert" className="text-sm text-destructive">
             No pudimos actualizar la lista. Mostramos lo último que tenemos.
+          </p>
+        )}
+        {data.items.length === 0 && (
+          <p role="status" className="text-sm text-muted-foreground">
+            Esa página no existe: hay {data.total} en total. Volvé con los botones de abajo.
           </p>
         )}
         <ul className={cn("space-y-2", search.isFetching && "opacity-70")} aria-label="Clientes">
