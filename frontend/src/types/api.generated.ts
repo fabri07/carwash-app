@@ -636,6 +636,146 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/cash/closings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Close Cash
+         * @description Cierra la caja de un medio en un día: guarda lo esperado **al cerrar** y la diferencia.
+         */
+        post: operations["close_cash_v1_cash_closings_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/cash/closings/{id}/void": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Void Closing
+         * @description Corregir un cierre = anularlo (con motivo) y cargar otro.
+         */
+        post: operations["void_closing_v1_cash_closings__id__void_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/cash/day": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Day
+         * @description Facturado, cobrado, propinas, comisiones, pendiente y caja por medio de un día.
+         */
+        get: operations["get_day_v1_cash_day_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/cash/debts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Debts
+         * @description Los jobs terminados con saldo > 0 ("debe"), del más viejo al más nuevo.
+         */
+        get: operations["list_debts_v1_cash_debts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/cash/movements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Movements
+         * @description El libro: movimientos vivos del rango (máximo 93 días), del más nuevo al más viejo.
+         */
+        get: operations["list_movements_v1_cash_movements_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/cash/movements/export.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export Movements
+         * @description Mismo filtro y orden que el libro, sin paginar (tope de 10 000 filas: `X-Truncated`).
+         */
+        get: operations["export_movements_v1_cash_movements_export_csv_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/cash/tips": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Tips
+         * @description La bolsa común del período, por medio y con su neto (la reparte el dueño a mano).
+         */
+        get: operations["get_tips_v1_cash_tips_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/incident-marks/{id}": {
         parameters: {
             query?: never;
@@ -736,6 +876,27 @@ export interface paths {
          *     adelanta (se toma el menor entre el del toque y el del servidor). Retiene la seña (F5).
          */
         post: operations["cancel_delay_v1_jobs__id__cancel_delay_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/jobs/{id}/charge-and-deliver": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Charge And Deliver
+         * @description Cobra el saldo exacto, la propina opcional y retira el auto, todo en una transacción
+         *     (R-N6). Reenviarlo con la misma clave no duplica nada.
+         */
+        post: operations["charge_and_deliver_v1_jobs__id__charge_and_deliver_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -882,6 +1043,27 @@ export interface paths {
          * @description `PRESENTE → EN_PROCESO`. No exige la recepción completa (D-007).
          */
         post: operations["start_job_v1_jobs__id__start_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/jobs/{id}/tips": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record Tip
+         * @description Una propina con su propio medio y su comisión (D-013). Entra a la caja y a la bolsa común;
+         *     **no** cambia el total, el saldo ni el estado del job. Con el trabajo terminado.
+         */
+        post: operations["record_tip_v1_jobs__id__tips_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1935,6 +2117,57 @@ export interface components {
              */
             updated_at: string;
         };
+        /** CashDayResponse */
+        CashDayResponse: {
+            /** Arrears Cents */
+            arrears_cents: number;
+            /** Arrears Debtors */
+            arrears_debtors: number;
+            /** Cash Cents */
+            cash_cents: number;
+            /** Collected Cents */
+            collected_cents: number;
+            /** Commissions Cents */
+            commissions_cents: number;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Debtors */
+            debtors: number;
+            /** Invoiced Cents */
+            invoiced_cents: number;
+            /** Invoiced Jobs */
+            invoiced_jobs: number;
+            /** Methods */
+            methods: components["schemas"]["MethodCashResponse"][];
+            /** Net Cents */
+            net_cents: number;
+            /** Pending Cents */
+            pending_cents: number;
+            /** Pending Generated Cents */
+            pending_generated_cents: number;
+            /** Refund Commission Cents */
+            refund_commission_cents: number;
+            /** Timezone */
+            timezone: string;
+            /** Tips Cents */
+            tips_cents: number;
+            /** Uses Closings */
+            uses_closings: boolean;
+        };
+        /**
+         * CashDirection
+         * @enum {string}
+         */
+        CashDirection: "ENTRADA" | "SALIDA";
+        /**
+         * CashMovementKind
+         * @description Extensible: F7B agrega gastos, retiros y pagos a empleados por migración.
+         * @enum {string}
+         */
+        CashMovementKind: "COBRO" | "DEVOLUCION" | "AJUSTE" | "PROPINA";
         /** ChangePasswordRequest */
         ChangePasswordRequest: {
             /** Current Password */
@@ -1948,6 +2181,78 @@ export interface components {
          * @enum {string}
          */
         Channel: "TURNERO_WEB" | "WHATSAPP" | "INSTAGRAM" | "REFERIDO" | "CALLE" | "CLIENTE_ANTERIOR" | "CARGA_MANUAL" | "OTRO";
+        /**
+         * ChargeAndDeliverBody
+         * @description "Cobrar y entregar" (D7-2): el saldo, la propina opcional y el retiro, en un paso.
+         *
+         *     `amount_cents` ausente = el saldo completo; si viene, tiene que ser exactamente el saldo.
+         */
+        ChargeAndDeliverBody: {
+            /** Amount Cents */
+            amount_cents?: number | null;
+            /**
+             * Occurred At
+             * Format: date-time
+             */
+            occurred_at: string;
+            /**
+             * Payment Method Id
+             * Format: uuid
+             */
+            payment_method_id: string;
+            /** Reference */
+            reference?: string | null;
+            tip?: components["schemas"]["TipInput"] | null;
+        };
+        /** CloseBody */
+        CloseBody: {
+            /**
+             * Business Date
+             * Format: date
+             */
+            business_date: string;
+            /** Counted Cents */
+            counted_cents: number;
+            /** Notes */
+            notes?: string | null;
+            /** Opening Cents */
+            opening_cents: number;
+            /**
+             * Payment Method Id
+             * Format: uuid
+             */
+            payment_method_id: string;
+        };
+        /** ClosingResponse */
+        ClosingResponse: {
+            /**
+             * Business Date
+             * Format: date
+             */
+            business_date: string;
+            /** Counted Cents */
+            counted_cents: number;
+            /** Difference Cents */
+            difference_cents: number;
+            /** Expected Cents */
+            expected_cents: number;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Notes */
+            notes: string | null;
+            /** Opening Cents */
+            opening_cents: number;
+            /**
+             * Payment Method Id
+             * Format: uuid
+             */
+            payment_method_id: string;
+            /** Voided */
+            voided: boolean;
+        };
         /** ConfirmDepositBody */
         ConfirmDepositBody: {
             /** Amount Cents */
@@ -2060,6 +2365,29 @@ export interface components {
             /** Truncated */
             truncated: boolean;
         };
+        /** DebtResponse */
+        DebtResponse: {
+            /** Balance Cents */
+            balance_cents: number;
+            /** Customer Id */
+            customer_id: string | null;
+            /** Customer Name */
+            customer_name: string | null;
+            /** Finished At */
+            finished_at: string | null;
+            /**
+             * Job Id
+             * Format: uuid
+             */
+            job_id: string;
+            /** Paid Cents */
+            paid_cents: number;
+            status: components["schemas"]["JobStatus"];
+            /** Total Cents */
+            total_cents: number;
+            /** Vehicle Plate */
+            vehicle_plate: string | null;
+        };
         /** DepositCaseResponse */
         DepositCaseResponse: {
             booking: components["schemas"]["BookingSummary"];
@@ -2082,7 +2410,7 @@ export interface components {
          * ErrorCode
          * @enum {string}
          */
-        ErrorCode: "DUPLICATE_IDEMPOTENT" | "NOT_FOUND" | "UNAUTHENTICATED" | "FORBIDDEN" | "ORIGIN_NOT_ALLOWED" | "INVALID_CREDENTIALS" | "EMAIL_TAKEN" | "USERNAME_TAKEN" | "NAME_TAKEN" | "PROFILE_IN_USE" | "CODE_TAKEN" | "IN_USE" | "SLUG_TAKEN" | "SLUG_RESERVED" | "PASSWORD_CHANGE_REQUIRED" | "INVALID_IMAGE" | "IMAGE_TOO_SMALL" | "FILE_TOO_LARGE" | "STORAGE_UNAVAILABLE" | "ONBOARDING_INCOMPLETE" | "CONFLICT" | "TOO_MANY_ACTIVE_BOOKINGS" | "SERVICE_NOT_BOOKABLE" | "INVALID_PHONE" | "SERVICE_UNAVAILABLE" | "SLOT_TAKEN" | "BLOCKED" | "INVALID_TRANSITION" | "VALIDATION_ERROR" | "RATE_LIMITED" | "INTERNAL_ERROR";
+        ErrorCode: "DUPLICATE_IDEMPOTENT" | "NOT_FOUND" | "UNAUTHENTICATED" | "FORBIDDEN" | "ORIGIN_NOT_ALLOWED" | "INVALID_CREDENTIALS" | "EMAIL_TAKEN" | "USERNAME_TAKEN" | "NAME_TAKEN" | "PROFILE_IN_USE" | "CODE_TAKEN" | "IN_USE" | "SLUG_TAKEN" | "SLUG_RESERVED" | "PASSWORD_CHANGE_REQUIRED" | "INVALID_IMAGE" | "IMAGE_TOO_SMALL" | "FILE_TOO_LARGE" | "STORAGE_UNAVAILABLE" | "ONBOARDING_INCOMPLETE" | "CONFLICT" | "TOO_MANY_ACTIVE_BOOKINGS" | "SERVICE_NOT_BOOKABLE" | "INVALID_PHONE" | "SERVICE_UNAVAILABLE" | "SLOT_TAKEN" | "BLOCKED" | "INVALID_TRANSITION" | "CLOSING_EXISTS" | "VALIDATION_ERROR" | "RATE_LIMITED" | "INTERNAL_ERROR";
         /** ErrorDetail */
         ErrorDetail: {
             code: components["schemas"]["ErrorCode"];
@@ -2295,6 +2623,8 @@ export interface components {
             status: components["schemas"]["JobStatus"];
             /** Surcharge Cents */
             surcharge_cents: number;
+            /** Tips */
+            tips: components["schemas"]["PaymentBrief"][];
             /** Tolerance Min */
             tolerance_min: number;
             /** Total Cents */
@@ -2413,6 +2743,62 @@ export interface components {
             permissions: components["schemas"]["Permission"][];
             tenant: components["schemas"]["TenantResponse"];
             user: components["schemas"]["UserResponse"];
+        };
+        /** MethodCashResponse */
+        MethodCashResponse: {
+            closing: components["schemas"]["ClosingResponse"] | null;
+            /** Code */
+            code: string;
+            /** Commission Cents */
+            commission_cents: number;
+            /** Entries Cents */
+            entries_cents: number;
+            /** Exits Cents */
+            exits_cents: number;
+            /** Label */
+            label: string;
+            /** Net After Commission Cents */
+            net_after_commission_cents: number;
+            /** Net Cents */
+            net_cents: number;
+            /**
+             * Payment Method Id
+             * Format: uuid
+             */
+            payment_method_id: string;
+        };
+        /** MovementResponse */
+        MovementResponse: {
+            /** Amount Cents */
+            amount_cents: number;
+            /** Commission Cents */
+            commission_cents: number | null;
+            direction: components["schemas"]["CashDirection"];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Job Id */
+            job_id: string | null;
+            kind: components["schemas"]["CashMovementKind"];
+            /** Notes */
+            notes: string | null;
+            /**
+             * Occurred At
+             * Format: date-time
+             */
+            occurred_at: string;
+            /** Payment Id */
+            payment_id: string | null;
+            payment_kind: components["schemas"]["PaymentKind"] | null;
+            /**
+             * Payment Method Id
+             * Format: uuid
+             */
+            payment_method_id: string;
+            /** Payment Method Label */
+            payment_method_label: string;
         };
         /**
          * OccurredBody
@@ -2633,6 +3019,19 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** PaginatedResponse[DebtResponse] */
+        PaginatedResponse_DebtResponse_: {
+            /** Has More */
+            readonly has_more: boolean;
+            /** Items */
+            items: components["schemas"]["DebtResponse"][];
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+            /** Total */
+            total: number;
+        };
         /** PaginatedResponse[DepositCaseResponse] */
         PaginatedResponse_DepositCaseResponse_: {
             /** Has More */
@@ -2652,6 +3051,19 @@ export interface components {
             readonly has_more: boolean;
             /** Items */
             items: components["schemas"]["JobEventResponse"][];
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+            /** Total */
+            total: number;
+        };
+        /** PaginatedResponse[MovementResponse] */
+        PaginatedResponse_MovementResponse_: {
+            /** Has More */
+            readonly has_more: boolean;
+            /** Items */
+            items: components["schemas"]["MovementResponse"][];
             /** Limit */
             limit: number;
             /** Offset */
@@ -2864,7 +3276,7 @@ export interface components {
          * PaymentKind
          * @enum {string}
          */
-        PaymentKind: "SEÑA" | "SALDO" | "DEVOLUCION";
+        PaymentKind: "SEÑA" | "SALDO" | "DEVOLUCION" | "PROPINA";
         /** PaymentMethodCreate */
         PaymentMethodCreate: {
             /** Code */
@@ -3859,6 +4271,103 @@ export interface components {
             /** Name */
             name: string;
         };
+        /**
+         * TipBody
+         * @description Una propina (D-013): su importe y **su** medio, que puede no ser el del servicio.
+         */
+        TipBody: {
+            /** Amount Cents */
+            amount_cents: number;
+            /**
+             * Occurred At
+             * Format: date-time
+             */
+            occurred_at: string;
+            /**
+             * Payment Method Id
+             * Format: uuid
+             */
+            payment_method_id: string;
+        };
+        /** TipInput */
+        TipInput: {
+            /** Amount Cents */
+            amount_cents: number;
+            /**
+             * Payment Method Id
+             * Format: uuid
+             */
+            payment_method_id: string;
+        };
+        /** TipLineResponse */
+        TipLineResponse: {
+            /** Amount Cents */
+            amount_cents: number;
+            /** Commission Cents */
+            commission_cents: number;
+            /** Job Id */
+            job_id: string | null;
+            /**
+             * Occurred At
+             * Format: date-time
+             */
+            occurred_at: string;
+            /**
+             * Payment Id
+             * Format: uuid
+             */
+            payment_id: string;
+            /**
+             * Payment Method Id
+             * Format: uuid
+             */
+            payment_method_id: string;
+            /** Payment Method Label */
+            payment_method_label: string;
+            /** Plate Masked */
+            plate_masked: string | null;
+        };
+        /** TipMethodResponse */
+        TipMethodResponse: {
+            /** Commission Cents */
+            commission_cents: number;
+            /** Gross Cents */
+            gross_cents: number;
+            /** Label */
+            label: string;
+            /** Net Cents */
+            net_cents: number;
+            /**
+             * Payment Method Id
+             * Format: uuid
+             */
+            payment_method_id: string;
+        };
+        /** TipsBagResponse */
+        TipsBagResponse: {
+            /** By Method */
+            by_method: components["schemas"]["TipMethodResponse"][];
+            /** Commission Cents */
+            commission_cents: number;
+            /**
+             * Date From
+             * Format: date
+             */
+            date_from: string;
+            /**
+             * Date To
+             * Format: date
+             */
+            date_to: string;
+            /** Gross Cents */
+            gross_cents: number;
+            /** Lines */
+            lines: components["schemas"]["TipLineResponse"][];
+            /** Net Cents */
+            net_cents: number;
+            /** Truncated */
+            truncated: boolean;
+        };
         /** UserResponse */
         UserResponse: {
             /** Email */
@@ -4089,6 +4598,11 @@ export interface components {
             label?: string | null;
             /** Sort Order */
             sort_order?: number | null;
+        };
+        /** VoidClosingBody */
+        VoidClosingBody: {
+            /** Reason */
+            reason: string;
         };
         /** VoidPaymentBody */
         VoidPaymentBody: {
@@ -6504,6 +7018,491 @@ export interface operations {
             };
         };
     };
+    close_cash_v1_cash_closings_post: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CloseBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClosingResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    void_closing_v1_cash_closings__id__void_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VoidClosingBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClosingResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_day_v1_cash_day_get: {
+        parameters: {
+            query: {
+                date: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashDayResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_debts_v1_cash_debts_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedResponse_DebtResponse_"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_movements_v1_cash_movements_get: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+                payment_method_id?: string | null;
+                kind?: components["schemas"]["CashMovementKind"] | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedResponse_MovementResponse_"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_movements_v1_cash_movements_export_csv_get: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+                payment_method_id?: string | null;
+                kind?: components["schemas"]["CashMovementKind"] | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_tips_v1_cash_tips_get: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TipsBagResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     void_incident_mark_v1_incident_marks__id__delete: {
         parameters: {
             query?: never;
@@ -6792,6 +7791,79 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["CancelDelayBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    charge_and_deliver_v1_jobs__id__charge_and_deliver_post: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChargeAndDeliverBody"];
             };
         };
         responses: {
@@ -7301,6 +8373,79 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["OccurredBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    record_tip_v1_jobs__id__tips_post: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TipBody"];
             };
         };
         responses: {

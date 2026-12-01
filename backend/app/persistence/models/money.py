@@ -6,9 +6,9 @@ desincronice.
 """
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 
-from sqlalchemy import BigInteger, DateTime, Integer, Text, UniqueConstraint
+from sqlalchemy import BigInteger, Date, DateTime, Integer, Text, UniqueConstraint
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -34,6 +34,7 @@ from app.persistence.models._constraints import (
 #: Un cobro nunca se duplica: reenviar con la misma clave choca acá.
 PAYMENTS_IDEMPOTENCY_UNIQUE = "uq_payments_tenant_id_idempotency_key"
 CASH_MOVEMENTS_IDEMPOTENCY_UNIQUE = "uq_cash_movements_tenant_id_idempotency_key"
+CASH_CLOSINGS_IDEMPOTENCY_UNIQUE = "uq_cash_closings_tenant_id_idempotency_key"
 
 
 class Payment(TenantScopedModel):
@@ -60,6 +61,8 @@ class Payment(TenantScopedModel):
         check("amount_cents > 0", "importe_positivo"),
         check("commission_bps BETWEEN 0 AND 10000", "comision_bps_rango"),
         check("commission_cents >= 0", "comision_no_negativa"),
+        # F7 (D7-1): una propina siempre es de un job (se reparte por el trabajo, no por el turno).
+        check("kind <> 'PROPINA' OR job_id IS NOT NULL", "propina_con_job"),
     )
 
     job_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
@@ -119,3 +122,38 @@ class CashMovement(TenantScopedModel):
     actor_user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
     idempotency_key: Mapped[str] = mapped_column(Text, nullable=False)
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+
+class CashClosing(TenantScopedModel):
+    """Cierre y arqueo **opcional** de la caja de un medio de pago en un día (F7, D7-3).
+
+    Es un registro, no un cálculo (M11): `expected_cents` es lo que decía el sistema **al cerrar**
+    y no se reescribe aunque después entre un cobro; `difference_cents` (contado − esperado) se
+    muestra, nunca se corrige solo. Corregir un cierre = anularlo y cargar otro.
+    """
+
+    __tablename__ = "cash_closings"
+    __table_args__ = voidable_table_args(
+        tenant_fk("payment_method_id", "payment_methods"),
+        tenant_fk("actor_user_id", "users"),
+        tenant_index("cash_closings", "payment_method_id"),
+        tenant_index("cash_closings", "actor_user_id"),
+        # Un cierre vivo por día y medio.
+        unique_alive("cash_closings", "business_date", "payment_method_id"),
+        UniqueConstraint("tenant_id", "idempotency_key"),
+        check("opening_cents >= 0", "apertura_no_negativa"),
+        check("counted_cents >= 0", "contado_no_negativo"),
+        check("difference_cents = counted_cents - expected_cents", "diferencia_coherente"),
+    )
+
+    #: Fecha **local** del negocio.
+    business_date: Mapped[date] = mapped_column(Date, nullable=False)
+    payment_method_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
+    opening_cents: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    #: Snapshot al cerrar: apertura + entradas − salidas vivas del medio en el día.
+    expected_cents: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    counted_cents: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    difference_cents: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    actor_user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
+    idempotency_key: Mapped[str] = mapped_column(Text, nullable=False)

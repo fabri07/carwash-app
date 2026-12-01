@@ -53,6 +53,7 @@ from app.schemas.bookings import BookingSummary
 from app.schemas.common import PaginatedResponse
 from app.schemas.operation import (
     CancelDelayBody,
+    ChargeAndDeliverBody,
     InspectionBody,
     JobEventResponse,
     JobResponse,
@@ -62,6 +63,7 @@ from app.schemas.operation import (
     PaymentBody,
     ReceiveBody,
     RetrospectiveBody,
+    TipBody,
     VoidPaymentBody,
 )
 from app.utils.datetime_utils import utcnow
@@ -309,6 +311,55 @@ async def void_payment(
             occurred_at=body.occurred_at,
             reason=body.reason,
             job_id=id,
+        )
+    )
+    return await _response(session, user, id)
+
+
+@router.post("/{id}/tips", response_model=JobResponse, responses=ACTION_RESPONSES)
+async def record_tip(
+    id: uuid.UUID,
+    body: TipBody,
+    session: DbSession,
+    user: CashierUser,
+    idempotency_key: RequiredKey,
+) -> JobResponse:
+    """Una propina con su propio medio y su comisión (D-013). Entra a la caja y a la bolsa común;
+    **no** cambia el total, el saldo ni el estado del job. Con el trabajo terminado."""
+    await guard_operation(
+        _jobs(session, user).record_tip(
+            id,
+            PaymentInput(
+                amount_cents=body.amount_cents,
+                payment_method_id=body.payment_method_id,
+                idempotency_key=idempotency_key,
+                occurred_at=body.occurred_at,
+            ),
+        )
+    )
+    return await _response(session, user, id)
+
+
+@router.post("/{id}/charge-and-deliver", response_model=JobResponse, responses=ACTION_RESPONSES)
+async def charge_and_deliver(
+    id: uuid.UUID,
+    body: ChargeAndDeliverBody,
+    session: DbSession,
+    user: CashierUser,
+    idempotency_key: RequiredKey,
+) -> JobResponse:
+    """Cobra el saldo exacto, la propina opcional y retira el auto, todo en una transacción
+    (R-N6). Reenviarlo con la misma clave no duplica nada."""
+    await guard_operation(
+        _jobs(session, user).charge_and_deliver(
+            id,
+            idempotency_key=idempotency_key,
+            occurred_at=body.occurred_at,
+            payment_method_id=body.payment_method_id,
+            amount_cents=body.amount_cents,
+            reference=body.reference,
+            tip_amount_cents=body.tip.amount_cents if body.tip else None,
+            tip_payment_method_id=body.tip.payment_method_id if body.tip else None,
         )
     )
     return await _response(session, user, id)

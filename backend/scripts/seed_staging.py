@@ -60,6 +60,7 @@ from sqlalchemy.ext.asyncio import (  # noqa: E402
 from app.application.services import (  # noqa: E402
     AgendaService,
     BookingService,
+    CashService,
     CustomerService,
     DepositResolutionService,
     JobService,
@@ -550,6 +551,20 @@ async def _seed_domain(
     )
     await jobs.record_payment(job.id, pago(2_300_000, "cobro-1", _en(98), credito.id))
     await jobs.pick_up(job.id, idempotency_key=clave("retiro-1"), occurred_at=_en(120))
+    # F7: una propina en tarjeta sobre un servicio cobrado en tarjeta (bolsa común, D-013) y el
+    # cierre opcional de la caja de efectivo del día sembrado (el del checkpoint lo carga el dueño).
+    await jobs.record_tip(job.id, pago(150_000, "propina-1", _en(121), credito.id))
+    caja = CashService(session, tenant_id, owner_id)
+    dia = await caja.day(BASE.date())
+    en_caja = next((m.net_cents for m in dia.methods if m.payment_method_id == efectivo.id), 0)
+    await caja.close(
+        business_date=BASE.date(),
+        payment_method_id=efectivo.id,
+        opening_cents=0,
+        counted_cents=max(en_caja, 0),  # cuadra: el staging no debe mostrar un faltante falso
+        notes="Cierre sintético",
+        idempotency_key=clave("cierre-1"),
+    )
 
     # 2. Llegó tarde: cancelado por demora, con la retención revertida.
     tarde = await turno(1, 0, lavado.id, puesto_2.id)

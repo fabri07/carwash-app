@@ -193,6 +193,8 @@ class PaymentKind(StrEnum):
     SENA = "SEÑA"
     SALDO = "SALDO"
     DEVOLUCION = "DEVOLUCION"  # resta
+    #: F7 (D7-1): no es parte del servicio; entra a la caja. Lo crea la migración 0012.
+    PROPINA = "PROPINA"
 
 
 class CashDirection(StrEnum):
@@ -206,3 +208,5 @@ class CashMovementKind(StrEnum):
     COBRO = "COBRO"
     DEVOLUCION = "DEVOLUCION"
     AJUSTE = "AJUSTE"
+    #: F7: lo crea la migración 0012.
+    PROPINA = "PROPINA"

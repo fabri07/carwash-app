@@ -21,7 +21,7 @@ from app.persistence.models.catalog import (
 from app.persistence.models.customer import Customer, CustomerVehicle, Vehicle
 from app.persistence.models.idempotency_key import IdempotencyKey
 from app.persistence.models.job import Job, JobEvent, JobInspection, JobItem
-from app.persistence.models.money import CashMovement, Payment
+from app.persistence.models.money import CashClosing, CashMovement, Payment
 from app.persistence.models.permission_profile import PermissionProfile
 from app.persistence.models.quote import Quote
 from app.persistence.models.tenant import Tenant, TenantSettings
@@ -39,6 +39,7 @@ __all__ = [
     "BookingItem",
     "BusinessHours",
     "Cancellation",
+    "CashClosing",
     "CashMovement",
     "Customer",
     "CustomerIncidentMark",
