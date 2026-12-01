@@ -12,6 +12,7 @@ import {
   LayoutDashboard,
   Settings,
   Tags,
+  UserRound,
   Users,
   Wallet,
   type LucideIcon,
@@ -64,6 +65,8 @@ export const NAV_ITEMS: NavItem[] = [
   },
   // Caja del día, libro, propinas y cierres (PR 7.3).
   { label: "Caja", href: "/caja", icon: Wallet, permission: "CAJA_VER" },
+  // Buscador y ficha de clientes (PR 7.4).
+  { label: "Clientes", href: "/clientes", icon: UserRound, permission: "CLIENTES_VER" },
   {
     label: "Catálogo",
     href: "/catalogo",

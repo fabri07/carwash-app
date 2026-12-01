@@ -43,6 +43,7 @@ export const PROTECTED_PREFIXES = [
   "/agenda",
   "/operacion",
   "/caja",
+  "/clientes",
 ];
 const AUTH_PAGES = ["/login", "/register"];
 

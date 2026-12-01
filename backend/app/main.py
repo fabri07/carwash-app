@@ -248,7 +248,7 @@ def create_app() -> FastAPI:
             "sentry-trace",
             "baggage",
         ],
-        expose_headers=["X-Request-ID", "X-Trace-Id"],
+        expose_headers=["X-Request-ID", "X-Trace-Id", "X-Truncated"],
     )
 
     # ── Security headers (los de la API; los de la app van en next.config.ts) ─

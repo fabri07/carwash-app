@@ -13,6 +13,7 @@ export const RESERVED_SLUGS: readonly string[] = [
   "caja",
   "cambiar-clave",
   "catalogo",
+  "clientes",
   "configuracion",
   "dashboard",
   "debug",
