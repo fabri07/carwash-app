@@ -54,6 +54,8 @@ class PaymentInput:
 def _cash_for(kind: PaymentKind) -> tuple[CashDirection, CashMovementKind]:
     if kind == PaymentKind.DEVOLUCION:
         return CashDirection.SALIDA, CashMovementKind.DEVOLUCION
+    if kind == PaymentKind.PROPINA:
+        return CashDirection.ENTRADA, CashMovementKind.PROPINA
     return CashDirection.ENTRADA, CashMovementKind.COBRO
 
 

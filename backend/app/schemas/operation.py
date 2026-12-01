@@ -96,6 +96,30 @@ class PaymentBody(OccurredBody):
     reference: Reference | None = None
 
 
+class TipBody(OccurredBody):
+    """Una propina (D-013): su importe y **su** medio, que puede no ser el del servicio."""
+
+    amount_cents: Amount
+    payment_method_id: uuid.UUID
+
+
+class TipInput(_Body):
+    amount_cents: Amount
+    payment_method_id: uuid.UUID
+
+
+class ChargeAndDeliverBody(OccurredBody):
+    """ "Cobrar y entregar" (D7-2): el saldo, la propina opcional y el retiro, en un paso.
+
+    `amount_cents` ausente = el saldo completo; si viene, tiene que ser exactamente el saldo.
+    """
+
+    payment_method_id: uuid.UUID
+    amount_cents: Amount | None = None
+    reference: Reference | None = None
+    tip: TipInput | None = None
+
+
 class InspectionBody(OccurredBody):
     """La recepción completa (D-007): opcional; cada envío trae el formulario entero."""
 
@@ -257,6 +281,8 @@ class JobResponse(CamelModel):
     #: Desde cuándo el servidor deja "cancelar por demora" (D6-2). Siempre botón manual.
     cancel_delay_from: dt.datetime | None
     payments: list[PaymentBrief]
+    #: Propinas del job (anuladas incluidas, con `voided`): no suman a `paid_cents` (M4).
+    tips: list[PaymentBrief]
     inspection: InspectionResponse | None
 
     @classmethod
@@ -300,6 +326,7 @@ class JobResponse(CamelModel):
             tolerance_min=d.tolerance_min,
             cancel_delay_from=d.cancel_delay_from,
             payments=[PaymentBrief.of(p) for p in d.payments],
+            tips=[PaymentBrief.of(p) for p in d.tips],
             inspection=InspectionResponse.of(d.inspection) if d.inspection is not None else None,
         )
 

@@ -169,7 +169,7 @@ silencio (la trampa de las tres normalizaciones): normaliza con `domain/phone.py
 | **Facturado** | Σ `total_agreed` de jobs vivos en `FINALIZADO`/`COBRADO`/`RETIRADO` con `finished_at` en el día local (D7-5). No incluye propinas. |
 | **Cobrado** | Σ pagos vivos `SEÑA` + `SALDO` − `DEVOLUCION` con `occurred_at` en el día. Incluye señas de turnos de otros días (plata que entró hoy). **Sin propinas.** |
 | **Propinas** | Σ pagos vivos `PROPINA` con `occurred_at` en el día. |
-| **Pendiente** | Σ saldos > 0 de jobs facturables **hoy mismo** (al momento de la consulta), de cualquier fecha: el "debe" acumulado. Además `pending_generated_cents` = la parte de jobs del día. |
+| **Pendiente** | Σ saldos > 0 de jobs facturables **hoy mismo** (al momento de la consulta), de cualquier fecha: el "debe" acumulado. Además `pending_generated_cents` = la parte de jobs del día y `arrears_cents` = la **mora** (la parte que ya salió del mostrador: `COBRADO`/`RETIRADO` con saldo). |
 | **Comisiones** | Σ `commission_cents` de pagos vivos `SEÑA`/`SALDO`/`PROPINA` del día (D7-4: las de `DEVOLUCION` van aparte, informativas). |
 | **Caja del día (por medio)** | Σ entradas − Σ salidas de `cash_movements` vivos del día, **incluye propinas**. |
 | **Neto del día** | Caja del día − comisiones. |
@@ -317,6 +317,70 @@ historial.
 - Fusión de clientes duplicados, baja de clientes, importación masiva, etiquetas y segmentos.
 - Facturación electrónica / comprobantes fiscales.
 - Reparto de la bolsa de propinas por empleado (F7B lo registra como pago a empleados).
+
+---
+
+## 14. Adenda del PR 7.1 (backend de caja) — decisiones al construir
+
+Lo que el contrato dejó abierto o contradecía el código, resuelto con lo conservador. Nada de esto
+cambia las decisiones del dueño (§0).
+
+**14.1 Base.** La migración `0012_caja_f7` suma `PROPINA` a `payment_kind` y a `cash_movement_kind`, el
+CHECK `ck_payments_propina_con_job` (con `kind::text`, para no usar el valor nuevo del enum en la misma
+transacción que lo agrega) y la tabla `cash_closings`. Sin relleno, así que la subida no necesita
+`NO FORCE`; la bajada **corta** si hay propinas o cierres vivos. Postgres no puede quitar un valor de un
+enum: `PROPINA` queda en los tipos (inofensivo sin filas). `cash_closings` no declara `UNIQUE (tenant_id, id)`
+porque ninguna tabla la apunta (`alembic check` lo habría marcado).
+
+**14.2 M4 tenía un segundo hueco.** El PR 7.0 cerró `PaymentRepository.list_for_job`, pero
+`DayRepository.job_payments` (la agenda del día, F6) también alimenta `net_paid` y no filtraba por tipo:
+con la primera propina real, `GET /agenda/day` habría dado 500. 7.1 lo filtra igual con
+`SERVICE_PAYMENT_KINDS`, `PROPINA` pasa a `NON_SERVICE_PAYMENT_KINDS`, y el detalle del job trae las
+propinas aparte (`JobResponse.tips`, anuladas incluidas con `voided`). Un test recorre la agenda con una
+propina cargada.
+
+**14.3 La propina deja rastro en la línea de tiempo sin evento nuevo.** Registrarla emite
+`PAYMENT_RECORDED` con `metadata.kind = "PROPINA"` (no hay un tipo de evento nuevo: evita tocar el enum
+`job_event_type`); anularla emite `PAYMENT_VOIDED`. Ninguna de las dos encadena `JOB_SETTLED`. La clave de
+una propina y la de un saldo no se mezclan: reusar una por la otra es 409 `CONFLICT`.
+
+**14.4 "Cobrar y entregar" vale desde `FINALIZADO` y desde `COBRADO`** (§3.1 decía solo `FINALIZADO`): un job
+cuya seña cubrió todo el precio se settea al terminar y queda `COBRADO`, y §7 pide que ese caso cobre 0, deje
+la propina y retire. Las claves derivadas son `:saldo`, `:tip` y `:pickup`; el reenvío se detecta por el
+evento `:pickup`. Un saldo a favor no se entrega (422): primero se devuelve.
+
+**14.5 Resumen del día.** Lo cobrado, las propinas, las comisiones y la caja salen de **una sola consulta**
+sobre `cash_movements ⟕ payments` (la base del libro), agrupada por medio, tipo de pago y dirección (M3). El
+"pendiente" y los deudores se calculan en SQL con la misma regla que el saldo del job (solo pagos del
+servicio, la devolución resta). `GET /cash/debts` usa el envelope único de ADR-0006; el total del "debe"
+viaja en `GET /cash/day` (`pending_cents`, `debtors`), no en la página.
+
+**14.6 CSV.** `text/csv; charset=utf-8` con BOM (Excel lee bien las tildes), `X-Truncated: true|false` y
+`Content-Disposition`. El importe en pesos lleva coma decimal (va entre comillas); toda etiqueta que arranque
+con `=`, `+`, `-`, `@` o tabulación se antepone con `'` (inyección de fórmulas al abrirlo en una planilla).
+
+**14.7 Cierres.** `Idempotency-Key` obligatoria. Reenviar el mismo cierre (misma clave, mismo día y medio)
+devuelve el existente; la misma clave para otro día u otro medio es 409 `CONFLICT`. Un segundo cierre vivo del
+mismo día y medio es 409 `CLOSING_EXISTS` (código nuevo del catálogo). Anular exige motivo, que se anota en
+`notes`; anular dos veces no cambia nada.
+
+**14.8 Qué queda para T3 (tester distinto del implementador).** La concurrencia real en Postgres de dos
+"cobrar y entregar" simultáneos (M10) y los casos adversariales del libro y el CSV con volumen. 7.1 prueba
+la lógica, los permisos, el aislamiento entre negocios (repositorios y servicios, con RLS en Postgres) y la
+migración.
+
+**14.9 Revisión de código (`/code-review high`, 1 ronda + 1 de arreglos).**
+Arreglados: **(importante)** el reenvío de un cierre en carrera —dos pedidos con la misma clave en
+vuelo— daba 409 `CLOSING_EXISTS` o 500 aunque el cierre propio ya estaba guardado; ahora, ante un choque,
+se relee por clave y el perdedor recibe el cierre ganador. Un reenvío con otros importes, o de un cierre ya
+anulado, es 409 `CONFLICT` (no devuelve el cierre viejo). `close` exige un medio vivo (uno dado de baja es
+404). El motivo de la anulación ya no pasa el largo de las notas (se recorta la nota, no el motivo). El
+cierre sintético del seed ahora cuadra con lo esperado (no muestra un faltante falso).
+**El "debe" se separa en mostrador y mora.** El "debe" sigue contando los `FINALIZADO` con saldo > 0
+(contrato de la F6 §5 y D7-5), pero mezclaba un cliente que todavía no pasó por el mostrador con uno que se
+fue debiendo. `GET /cash/day` suma `arrears_cents` y `arrears_debtors` (la **mora**: `COBRADO`/`RETIRADO` con
+saldo, o sea retirado debiendo o cobrado con un cobro anulado) y cada renglón de `GET /cash/debts` trae su
+`status` (`FINALIZADO` = en el mostrador). `pending_cents` y `debtors` no cambian de significado.
 
 ---
 

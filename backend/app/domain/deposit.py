@@ -113,10 +113,10 @@ def total_agreed(base_cents: int, surcharge_cents: int, discount_cents: int) -> 
 SERVICE_PAYMENT_KINDS: frozenset[PaymentKind] = frozenset(
     {PaymentKind.SENA, PaymentKind.SALDO, PaymentKind.DEVOLUCION}
 )
-#: Pagos que mueven la caja pero **no** son parte del servicio (F7: la propina). Hoy vacío.
+#: Pagos que mueven la caja pero **no** son parte del servicio (F7: la propina).
 #: `tests/domain/test_deposit.py` exige que cada `PaymentKind` esté en uno de los dos
 #: conjuntos: agregar un tipo obliga a decidir de qué lado cae.
-NON_SERVICE_PAYMENT_KINDS: frozenset[PaymentKind] = frozenset()
+NON_SERVICE_PAYMENT_KINDS: frozenset[PaymentKind] = frozenset({PaymentKind.PROPINA})
 
 
 class PaymentLine(NamedTuple):

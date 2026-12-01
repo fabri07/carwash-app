@@ -45,6 +45,9 @@ MIGRACION_0011 = (
     Path(__file__).resolve().parents[2]
     / "persistence/migrations/versions/20261116_0011_operacion_f6.py"
 )
+MIGRACION_0012 = (
+    Path(__file__).resolve().parents[2] / "persistence/migrations/versions/20261201_0012_caja_f7.py"
+)
 MIGRACION_0010 = (
     Path(__file__).resolve().parents[2]
     / "persistence/migrations/versions/20261111_0010_agenda_f5.py"
@@ -889,7 +892,8 @@ PYTHON_POR_TIPO: dict[str, type[StrEnum]] = {
 
 def _congelados() -> dict[str, tuple[str, ...]]:
     """Los enums que congeló la 0003, más lo que la 0010 (F5) agregó (un tipo nuevo y dos
-    valores al final de `booking_status`) y la 0011 (F6): `job_entry_mode`."""
+    valores al final de `booking_status`), la 0011 (F6): `job_entry_mode`, y la 0012 (F7): `PROPINA`
+    al final de `payment_kind` y de `cash_movement_kind`."""
     spec = importlib.util.spec_from_file_location("migracion_0010", MIGRACION_0010)
     assert spec is not None and spec.loader is not None
     f5 = importlib.util.module_from_spec(spec)
@@ -905,6 +909,15 @@ def _congelados() -> dict[str, tuple[str, ...]]:
     f6 = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(f6)
     congelados[f6.ENTRY_MODE_ENUM] = f6.ENTRY_MODES
+    spec = importlib.util.spec_from_file_location("migracion_0012", MIGRACION_0012)
+    assert spec is not None and spec.loader is not None
+    f7 = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(f7)
+    congelados["payment_kind"] = (*congelados["payment_kind"], *f7.PAYMENT_KIND_ADDED)
+    congelados["cash_movement_kind"] = (
+        *congelados["cash_movement_kind"],
+        *f7.CASH_MOVEMENT_KIND_ADDED,
+    )
     return congelados
 
 

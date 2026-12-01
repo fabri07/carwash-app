@@ -40,6 +40,8 @@ class ErrorCode(StrEnum):
     #: (FASE-7-CONTRATO §3.3): no se fusionan, se corrige a mano (D7-6).
     PHONE_TAKEN = "PHONE_TAKEN"
     PLATE_TAKEN = "PLATE_TAKEN"
+    #: Ya hay un cierre de caja vivo de ese medio y ese día (FASE-7-CONTRATO §3.2, M11).
+    CLOSING_EXISTS = "CLOSING_EXISTS"
     VALIDATION_ERROR = "VALIDATION_ERROR"
     RATE_LIMITED = "RATE_LIMITED"
     INTERNAL_ERROR = "INTERNAL_ERROR"

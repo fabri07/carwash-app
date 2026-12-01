@@ -19,6 +19,7 @@ from app.application.services.booking_service import (
     InboxDeposit,
     Rescheduled,
 )
+from app.application.services.cash_service import CashService
 from app.application.services.catalog_service import CatalogService, check_price
 from app.application.services.crm_service import CrmService
 from app.application.services.customer_service import (
@@ -45,6 +46,7 @@ __all__ = [
     "LocalRange",
     "BookingInboxService",
     "BookingService",
+    "CashService",
     "CatalogService",
     "CrmService",
     "CustomerResolution",

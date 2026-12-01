@@ -1068,6 +1068,122 @@
         "title": "CancellationResponse",
         "type": "object"
       },
+      "CashDayResponse": {
+        "properties": {
+          "arrears_cents": {
+            "title": "Arrears Cents",
+            "type": "integer"
+          },
+          "arrears_debtors": {
+            "title": "Arrears Debtors",
+            "type": "integer"
+          },
+          "cash_cents": {
+            "title": "Cash Cents",
+            "type": "integer"
+          },
+          "collected_cents": {
+            "title": "Collected Cents",
+            "type": "integer"
+          },
+          "commissions_cents": {
+            "title": "Commissions Cents",
+            "type": "integer"
+          },
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "debtors": {
+            "title": "Debtors",
+            "type": "integer"
+          },
+          "invoiced_cents": {
+            "title": "Invoiced Cents",
+            "type": "integer"
+          },
+          "invoiced_jobs": {
+            "title": "Invoiced Jobs",
+            "type": "integer"
+          },
+          "methods": {
+            "items": {
+              "$ref": "#/components/schemas/MethodCashResponse"
+            },
+            "title": "Methods",
+            "type": "array"
+          },
+          "net_cents": {
+            "title": "Net Cents",
+            "type": "integer"
+          },
+          "pending_cents": {
+            "title": "Pending Cents",
+            "type": "integer"
+          },
+          "pending_generated_cents": {
+            "title": "Pending Generated Cents",
+            "type": "integer"
+          },
+          "refund_commission_cents": {
+            "title": "Refund Commission Cents",
+            "type": "integer"
+          },
+          "timezone": {
+            "title": "Timezone",
+            "type": "string"
+          },
+          "tips_cents": {
+            "title": "Tips Cents",
+            "type": "integer"
+          },
+          "uses_closings": {
+            "title": "Uses Closings",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "date",
+          "timezone",
+          "invoiced_cents",
+          "invoiced_jobs",
+          "collected_cents",
+          "tips_cents",
+          "commissions_cents",
+          "refund_commission_cents",
+          "cash_cents",
+          "net_cents",
+          "pending_cents",
+          "pending_generated_cents",
+          "debtors",
+          "arrears_cents",
+          "arrears_debtors",
+          "methods",
+          "uses_closings"
+        ],
+        "title": "CashDayResponse",
+        "type": "object"
+      },
+      "CashDirection": {
+        "enum": [
+          "ENTRADA",
+          "SALIDA"
+        ],
+        "title": "CashDirection",
+        "type": "string"
+      },
+      "CashMovementKind": {
+        "description": "Extensible: F7B agrega gastos, retiros y pagos a empleados por migración.",
+        "enum": [
+          "COBRO",
+          "DEVOLUCION",
+          "AJUSTE",
+          "PROPINA"
+        ],
+        "title": "CashMovementKind",
+        "type": "string"
+      },
       "ChangePasswordRequest": {
         "properties": {
           "current_password": {
@@ -1104,6 +1220,171 @@
         ],
         "title": "Channel",
         "type": "string"
+      },
+      "ChargeAndDeliverBody": {
+        "description": "\"Cobrar y entregar\" (D7-2): el saldo, la propina opcional y el retiro, en un paso.\n\n`amount_cents` ausente = el saldo completo; si viene, tiene que ser exactamente el saldo.",
+        "properties": {
+          "amount_cents": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 1000000000000.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount Cents"
+          },
+          "occurred_at": {
+            "format": "date-time",
+            "title": "Occurred At",
+            "type": "string"
+          },
+          "payment_method_id": {
+            "format": "uuid",
+            "title": "Payment Method Id",
+            "type": "string"
+          },
+          "reference": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference"
+          },
+          "tip": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TipInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "occurred_at",
+          "payment_method_id"
+        ],
+        "title": "ChargeAndDeliverBody",
+        "type": "object"
+      },
+      "CloseBody": {
+        "properties": {
+          "business_date": {
+            "format": "date",
+            "title": "Business Date",
+            "type": "string"
+          },
+          "counted_cents": {
+            "maximum": 1000000000000.0,
+            "minimum": 0.0,
+            "title": "Counted Cents",
+            "type": "integer"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "opening_cents": {
+            "maximum": 1000000000000.0,
+            "minimum": 0.0,
+            "title": "Opening Cents",
+            "type": "integer"
+          },
+          "payment_method_id": {
+            "format": "uuid",
+            "title": "Payment Method Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "business_date",
+          "payment_method_id",
+          "opening_cents",
+          "counted_cents"
+        ],
+        "title": "CloseBody",
+        "type": "object"
+      },
+      "ClosingResponse": {
+        "properties": {
+          "business_date": {
+            "format": "date",
+            "title": "Business Date",
+            "type": "string"
+          },
+          "counted_cents": {
+            "title": "Counted Cents",
+            "type": "integer"
+          },
+          "difference_cents": {
+            "title": "Difference Cents",
+            "type": "integer"
+          },
+          "expected_cents": {
+            "title": "Expected Cents",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "opening_cents": {
+            "title": "Opening Cents",
+            "type": "integer"
+          },
+          "payment_method_id": {
+            "format": "uuid",
+            "title": "Payment Method Id",
+            "type": "string"
+          },
+          "voided": {
+            "title": "Voided",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "business_date",
+          "payment_method_id",
+          "opening_cents",
+          "expected_cents",
+          "counted_cents",
+          "difference_cents",
+          "notes",
+          "voided"
+        ],
+        "title": "ClosingResponse",
+        "type": "object"
       },
       "ConfirmDepositBody": {
         "properties": {
@@ -1821,6 +2102,89 @@
         "title": "DayResponse",
         "type": "object"
       },
+      "DebtResponse": {
+        "properties": {
+          "balance_cents": {
+            "title": "Balance Cents",
+            "type": "integer"
+          },
+          "customer_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Customer Id"
+          },
+          "customer_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Customer Name"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "job_id": {
+            "format": "uuid",
+            "title": "Job Id",
+            "type": "string"
+          },
+          "paid_cents": {
+            "title": "Paid Cents",
+            "type": "integer"
+          },
+          "status": {
+            "$ref": "#/components/schemas/JobStatus"
+          },
+          "total_cents": {
+            "title": "Total Cents",
+            "type": "integer"
+          },
+          "vehicle_plate": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vehicle Plate"
+          }
+        },
+        "required": [
+          "job_id",
+          "status",
+          "finished_at",
+          "customer_id",
+          "customer_name",
+          "vehicle_plate",
+          "total_cents",
+          "paid_cents",
+          "balance_cents"
+        ],
+        "title": "DebtResponse",
+        "type": "object"
+      },
       "DepositCaseResponse": {
         "properties": {
           "booking": {
@@ -1896,6 +2260,7 @@
           "INVALID_TRANSITION",
           "PHONE_TAKEN",
           "PLATE_TAKEN",
+          "CLOSING_EXISTS",
           "VALIDATION_ERROR",
           "RATE_LIMITED",
           "INTERNAL_ERROR"
@@ -2597,6 +2962,13 @@
             "title": "Surcharge Cents",
             "type": "integer"
           },
+          "tips": {
+            "items": {
+              "$ref": "#/components/schemas/PaymentBrief"
+            },
+            "title": "Tips",
+            "type": "array"
+          },
           "tolerance_min": {
             "title": "Tolerance Min",
             "type": "integer"
@@ -2651,6 +3023,7 @@
           "tolerance_min",
           "cancel_delay_from",
           "payments",
+          "tips",
           "inspection"
         ],
         "title": "JobResponse",
@@ -2967,6 +3340,171 @@
           "onboarding_completed"
         ],
         "title": "MeResponse",
+        "type": "object"
+      },
+      "MethodCashResponse": {
+        "properties": {
+          "closing": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ClosingResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "commission_cents": {
+            "title": "Commission Cents",
+            "type": "integer"
+          },
+          "entries_cents": {
+            "title": "Entries Cents",
+            "type": "integer"
+          },
+          "exits_cents": {
+            "title": "Exits Cents",
+            "type": "integer"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "net_after_commission_cents": {
+            "title": "Net After Commission Cents",
+            "type": "integer"
+          },
+          "net_cents": {
+            "title": "Net Cents",
+            "type": "integer"
+          },
+          "payment_method_id": {
+            "format": "uuid",
+            "title": "Payment Method Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "payment_method_id",
+          "code",
+          "label",
+          "entries_cents",
+          "exits_cents",
+          "net_cents",
+          "commission_cents",
+          "net_after_commission_cents",
+          "closing"
+        ],
+        "title": "MethodCashResponse",
+        "type": "object"
+      },
+      "MovementResponse": {
+        "properties": {
+          "amount_cents": {
+            "title": "Amount Cents",
+            "type": "integer"
+          },
+          "commission_cents": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commission Cents"
+          },
+          "direction": {
+            "$ref": "#/components/schemas/CashDirection"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "job_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job Id"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/CashMovementKind"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "occurred_at": {
+            "format": "date-time",
+            "title": "Occurred At",
+            "type": "string"
+          },
+          "payment_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payment Id"
+          },
+          "payment_kind": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PaymentKind"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "payment_method_id": {
+            "format": "uuid",
+            "title": "Payment Method Id",
+            "type": "string"
+          },
+          "payment_method_label": {
+            "title": "Payment Method Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "occurred_at",
+          "direction",
+          "kind",
+          "amount_cents",
+          "payment_method_id",
+          "payment_method_label",
+          "payment_id",
+          "payment_kind",
+          "commission_cents",
+          "job_id",
+          "notes"
+        ],
+        "title": "MovementResponse",
         "type": "object"
       },
       "OccurredBody": {
@@ -3519,6 +4057,43 @@
         "title": "PaginatedResponse[CustomerResponse]",
         "type": "object"
       },
+      "PaginatedResponse_DebtResponse_": {
+        "properties": {
+          "has_more": {
+            "readOnly": true,
+            "title": "Has More",
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/DebtResponse"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "title": "Offset",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset",
+          "has_more"
+        ],
+        "title": "PaginatedResponse[DebtResponse]",
+        "type": "object"
+      },
       "PaginatedResponse_DepositCaseResponse_": {
         "properties": {
           "has_more": {
@@ -3628,6 +4203,43 @@
           "has_more"
         ],
         "title": "PaginatedResponse[JobEventResponse]",
+        "type": "object"
+      },
+      "PaginatedResponse_MovementResponse_": {
+        "properties": {
+          "has_more": {
+            "readOnly": true,
+            "title": "Has More",
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/MovementResponse"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "title": "Offset",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset",
+          "has_more"
+        ],
+        "title": "PaginatedResponse[MovementResponse]",
         "type": "object"
       },
       "PaginatedResponse_OpeningResponse_": {
@@ -4185,7 +4797,8 @@
         "enum": [
           "SEÑA",
           "SALDO",
-          "DEVOLUCION"
+          "DEVOLUCION",
+          "PROPINA"
         ],
         "title": "PaymentKind",
         "type": "string"
@@ -7000,6 +7613,211 @@
         "title": "TenantResponse",
         "type": "object"
       },
+      "TipBody": {
+        "description": "Una propina (D-013): su importe y **su** medio, que puede no ser el del servicio.",
+        "properties": {
+          "amount_cents": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 1000000000000.0,
+            "title": "Amount Cents",
+            "type": "integer"
+          },
+          "occurred_at": {
+            "format": "date-time",
+            "title": "Occurred At",
+            "type": "string"
+          },
+          "payment_method_id": {
+            "format": "uuid",
+            "title": "Payment Method Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "occurred_at",
+          "amount_cents",
+          "payment_method_id"
+        ],
+        "title": "TipBody",
+        "type": "object"
+      },
+      "TipInput": {
+        "properties": {
+          "amount_cents": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 1000000000000.0,
+            "title": "Amount Cents",
+            "type": "integer"
+          },
+          "payment_method_id": {
+            "format": "uuid",
+            "title": "Payment Method Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "amount_cents",
+          "payment_method_id"
+        ],
+        "title": "TipInput",
+        "type": "object"
+      },
+      "TipLineResponse": {
+        "properties": {
+          "amount_cents": {
+            "title": "Amount Cents",
+            "type": "integer"
+          },
+          "commission_cents": {
+            "title": "Commission Cents",
+            "type": "integer"
+          },
+          "job_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job Id"
+          },
+          "occurred_at": {
+            "format": "date-time",
+            "title": "Occurred At",
+            "type": "string"
+          },
+          "payment_id": {
+            "format": "uuid",
+            "title": "Payment Id",
+            "type": "string"
+          },
+          "payment_method_id": {
+            "format": "uuid",
+            "title": "Payment Method Id",
+            "type": "string"
+          },
+          "payment_method_label": {
+            "title": "Payment Method Label",
+            "type": "string"
+          },
+          "plate_masked": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plate Masked"
+          }
+        },
+        "required": [
+          "payment_id",
+          "job_id",
+          "occurred_at",
+          "payment_method_id",
+          "payment_method_label",
+          "amount_cents",
+          "commission_cents",
+          "plate_masked"
+        ],
+        "title": "TipLineResponse",
+        "type": "object"
+      },
+      "TipMethodResponse": {
+        "properties": {
+          "commission_cents": {
+            "title": "Commission Cents",
+            "type": "integer"
+          },
+          "gross_cents": {
+            "title": "Gross Cents",
+            "type": "integer"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "net_cents": {
+            "title": "Net Cents",
+            "type": "integer"
+          },
+          "payment_method_id": {
+            "format": "uuid",
+            "title": "Payment Method Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "payment_method_id",
+          "label",
+          "gross_cents",
+          "commission_cents",
+          "net_cents"
+        ],
+        "title": "TipMethodResponse",
+        "type": "object"
+      },
+      "TipsBagResponse": {
+        "properties": {
+          "by_method": {
+            "items": {
+              "$ref": "#/components/schemas/TipMethodResponse"
+            },
+            "title": "By Method",
+            "type": "array"
+          },
+          "commission_cents": {
+            "title": "Commission Cents",
+            "type": "integer"
+          },
+          "date_from": {
+            "format": "date",
+            "title": "Date From",
+            "type": "string"
+          },
+          "date_to": {
+            "format": "date",
+            "title": "Date To",
+            "type": "string"
+          },
+          "gross_cents": {
+            "title": "Gross Cents",
+            "type": "integer"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/TipLineResponse"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "net_cents": {
+            "title": "Net Cents",
+            "type": "integer"
+          },
+          "truncated": {
+            "title": "Truncated",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "date_from",
+          "date_to",
+          "gross_cents",
+          "commission_cents",
+          "net_cents",
+          "by_method",
+          "lines",
+          "truncated"
+        ],
+        "title": "TipsBagResponse",
+        "type": "object"
+      },
       "UserResponse": {
         "properties": {
           "email": {
@@ -7821,6 +8639,21 @@
           }
         },
         "title": "VehicleSizeUpdate",
+        "type": "object"
+      },
+      "VoidClosingBody": {
+        "properties": {
+          "reason": {
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "title": "VoidClosingBody",
         "type": "object"
       },
       "VoidPaymentBody": {
@@ -11087,6 +11920,742 @@
         ]
       }
     },
+    "/v1/cash/closings": {
+      "post": {
+        "description": "Cierra la caja de un medio en un día: guarda lo esperado **al cerrar** y la diferencia.",
+        "operationId": "close_cash_v1_cash_closings_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 200,
+              "minLength": 1,
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CloseBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClosingResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Close Cash",
+        "tags": [
+          "Caja"
+        ]
+      }
+    },
+    "/v1/cash/closings/{id}/void": {
+      "post": {
+        "description": "Corregir un cierre = anularlo (con motivo) y cargar otro.",
+        "operationId": "void_closing_v1_cash_closings__id__void_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VoidClosingBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClosingResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Void Closing",
+        "tags": [
+          "Caja"
+        ]
+      }
+    },
+    "/v1/cash/day": {
+      "get": {
+        "description": "Facturado, cobrado, propinas, comisiones, pendiente y caja por medio de un día.",
+        "operationId": "get_day_v1_cash_day_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "date",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Date",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CashDayResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Day",
+        "tags": [
+          "Caja"
+        ]
+      }
+    },
+    "/v1/cash/debts": {
+      "get": {
+        "description": "Los jobs terminados con saldo > 0 (\"debe\"), del más viejo al más nuevo.",
+        "operationId": "list_debts_v1_cash_debts_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "maximum": 10000000,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedResponse_DebtResponse_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Debts",
+        "tags": [
+          "Caja"
+        ]
+      }
+    },
+    "/v1/cash/movements": {
+      "get": {
+        "description": "El libro: movimientos vivos del rango (máximo 93 días), del más nuevo al más viejo.",
+        "operationId": "list_movements_v1_cash_movements_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "from",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "From",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "To",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "payment_method_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Payment Method Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/CashMovementKind"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kind"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "maximum": 10000000,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedResponse_MovementResponse_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Movements",
+        "tags": [
+          "Caja"
+        ]
+      }
+    },
+    "/v1/cash/movements/export.csv": {
+      "get": {
+        "description": "Mismo filtro y orden que el libro, sin paginar (tope de 10 000 filas: `X-Truncated`).",
+        "operationId": "export_movements_v1_cash_movements_export_csv_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "from",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "From",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "To",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "payment_method_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Payment Method Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/CashMovementKind"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kind"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Export Movements",
+        "tags": [
+          "Caja"
+        ]
+      }
+    },
+    "/v1/cash/tips": {
+      "get": {
+        "description": "La bolsa común del período, por medio y con su neto (la reparte el dueño a mano).",
+        "operationId": "get_tips_v1_cash_tips_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "from",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "From",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "To",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TipsBagResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Tips",
+        "tags": [
+          "Caja"
+        ]
+      }
+    },
     "/v1/customers": {
       "get": {
         "description": "Busca por nombre (sin tildes), teléfono (con o sin `+54 9`) o patente (cualquier formato).\nSin texto, lista todos por nombre.",
@@ -12258,6 +13827,111 @@
         ]
       }
     },
+    "/v1/jobs/{id}/charge-and-deliver": {
+      "post": {
+        "description": "Cobra el saldo exacto, la propina opcional y retira el auto, todo en una transacción\n(R-N6). Reenviarlo con la misma clave no duplica nada.",
+        "operationId": "charge_and_deliver_v1_jobs__id__charge_and_deliver_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 200,
+              "minLength": 1,
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChargeAndDeliverBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "summary": "Charge And Deliver",
+        "tags": [
+          "Operación"
+        ]
+      }
+    },
     "/v1/jobs/{id}/events": {
       "get": {
         "description": "La línea de tiempo (`job_events`) en el orden en que el servidor los aceptó. Cada evento\ntrae la hora del toque (`occurred_at`) y la de llegada (`created_at`); una carga retrospectiva\nlleva `metadata.manual_entry`.",
@@ -13001,6 +14675,111 @@
           }
         },
         "summary": "Start Job",
+        "tags": [
+          "Operación"
+        ]
+      }
+    },
+    "/v1/jobs/{id}/tips": {
+      "post": {
+        "description": "Una propina con su propio medio y su comisión (D-013). Entra a la caja y a la bolsa común;\n**no** cambia el total, el saldo ni el estado del job. Con el trabajo terminado.",
+        "operationId": "record_tip_v1_jobs__id__tips_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 200,
+              "minLength": 1,
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TipBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "summary": "Record Tip",
         "tags": [
           "Operación"
         ]

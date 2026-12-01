@@ -39,11 +39,13 @@ from app.domain.enums import (
     CancellationClassification,
     DepositStatus,
     JobStatus,
+    PaymentKind,
 )
 from app.domain.void import VoidReason
 from app.persistence.db.base import Base
 from app.persistence.models.agenda import Booking
 from app.persistence.models.job import Job
+from app.persistence.models.money import CashClosing, Payment
 from app.persistence.repositories.base import BaseRepository, Page
 from app.tests.conftest import make_tenant
 from app.tests.security._poblar_dominio import INICIO_TURNO, RECETAS, _Contexto, tablas_tenant
@@ -76,7 +78,13 @@ REPOS_BASE: list[type[BaseRepository[Any]]] = [
 #: `JobEventRepository`: `job_events` es append-only, sin anulación (X8).
 #: `DayRepository`: solo lecturas de la agenda del día (F6), sin modelo propio.
 #: `CrmRepository`: consultas de clientes y vehículos (F7), agregados sin modelo propio.
-REPOS_SIN_BASE_CUBIERTOS = {"JobEventRepository", "DayRepository", "CrmRepository"}
+#: `CashRepository`: consultas de la caja (F7), agregados sin modelo propio.
+REPOS_SIN_BASE_CUBIERTOS = {
+    "JobEventRepository",
+    "DayRepository",
+    "CrmRepository",
+    "CashRepository",
+}
 #: Métodos del repositorio sin base que pasan por los tests genéricos de lectura.
 GENERICOS_SIN_BASE = {("JobEventRepository", "get_by_id"), ("JobEventRepository", "list_by_tenant")}
 
@@ -157,6 +165,7 @@ async def _poblar_en_sesion(session: AsyncSession, tenant_id: uuid.UUID) -> Lava
         "code": receta["payment_methods"]["code"],
         "payment_key": receta["payments"]["idempotency_key"],
         "event_key": receta["job_events"]["idempotency_key"],
+        "closing_key": receta["cash_closings"]["idempotency_key"],
     }
     return Lavadero(tenant_id, dict(ctx.ids), claves, pago_sin_job)
 
@@ -400,16 +409,24 @@ async def _contado(n: Awaitable[int], id_: uuid.UUID) -> Any:
 
 
 #: Cada caso recibe (repo, datos de A, tenant con el que se pregunta).
-# ── F7 · clientes y vehículos: las consultas agregadas ──────────────────────
+async def _propinas_del_job(repo: Any, a: "Lavadero", t: uuid.UUID) -> list[Any]:
+    await _vuelta_propina(repo, a)
+    return await repo.list_tips_for_job(a.ids["jobs"], t)
 
 
-async def _job_de_a_terminado(repo: Any, a: "Lavadero") -> None:
-    """El job sembrado de A (con su cliente) pasa a `FINALIZADO`: control positivo de las stats."""
+# ── F7 · caja: las consultas agregadas ───────────────────────────────────────
+
+
+async def _terminar_job_de_a(repo: Any, a: "Lavadero") -> None:
+    """El job sembrado de A pasa a `FINALIZADO` (facturado y con saldo): control positivo."""
     await repo._session.execute(
         update(Job)
         .where(Job.id == a.ids["jobs"])
         .values(status=JobStatus.FINALIZADO, finished_at=INICIO_TURNO)
     )
+
+
+# ── F7 · clientes y vehículos: las consultas agregadas ──────────────────────
 
 
 async def _crm_buscar(repo: Any, a: "Lavadero", t: uuid.UUID) -> list[Any]:
@@ -449,7 +466,7 @@ async def _crm_autos_del_cliente(repo: Any, a: "Lavadero", t: uuid.UUID) -> list
 
 
 async def _crm_estadisticas(repo: Any, a: "Lavadero", t: uuid.UUID) -> list[Any]:
-    await _job_de_a_terminado(repo, a)
+    await _terminar_job_de_a(repo, a)
     stats = await repo.stats(t, [a.ids["customers"]])
     cliente = a.ids["customers"]
     return [SimpleNamespace(id=cliente)] if cliente in stats and stats[cliente].debt_cents else []
@@ -468,6 +485,73 @@ async def _crm_ultimo_trabajo(repo: Any, a: "Lavadero", t: uuid.UUID) -> list[An
 async def _crm_servicios(repo: Any, a: "Lavadero", t: uuid.UUID) -> list[Any]:
     nombres = await repo.service_names(t, [a.ids["jobs"]])
     return [SimpleNamespace(id=a.ids["jobs"])] if nombres else []
+
+
+async def _vuelta_propina(repo: Any, a: "Lavadero") -> None:
+    """El pago sembrado de A pasa a propina (tiene job: pasa el CHECK)."""
+    await repo._session.execute(
+        update(Payment).where(Payment.id == a.ids["payments"]).values(kind=PaymentKind.PROPINA)
+    )
+
+
+def _solo_id(valor: Any, id_de_a: uuid.UUID) -> list[Any]:
+    return [SimpleNamespace(id=id_de_a)] if valor else []
+
+
+async def _caja_breakdown(repo: Any, a: "Lavadero", t: uuid.UUID) -> list[Any]:
+    filas = await repo.breakdown(t, _DESDE, _HASTA)
+    return [
+        SimpleNamespace(id=f.payment_method_id)
+        for f in filas
+        if f.payment_method_id == a.ids["payment_methods"]
+    ]
+
+
+async def _caja_movimientos(repo: Any, a: "Lavadero", t: uuid.UUID) -> list[Any]:
+    filas, _ = await repo.movements(
+        t, _DESDE, _HASTA, payment_method_id=None, kind=None, limit=500, offset=0
+    )
+    return [m for m, _p, _l in filas if m.id == a.ids["cash_movements"]]
+
+
+async def _caja_propinas(repo: Any, a: "Lavadero", t: uuid.UUID) -> list[Any]:
+    await _vuelta_propina(repo, a)
+    filas = await repo.tip_rows(t, _DESDE, _HASTA, limit=500)
+    return [p for p, _l in filas if p.id == a.ids["payments"]]
+
+
+async def _caja_facturado(repo: Any, a: "Lavadero", t: uuid.UUID) -> list[Any]:
+    await _terminar_job_de_a(repo, a)
+    _total, cuantos = await repo.invoiced(t, _DESDE, _HASTA)
+    return _solo_id(cuantos, a.ids["jobs"])
+
+
+async def _caja_deudas(repo: Any, a: "Lavadero", t: uuid.UUID) -> list[Any]:
+    await _terminar_job_de_a(repo, a)
+    filas = await repo.debts(t, limit=500, offset=0)
+    return [f.job for f in filas if f.job.id == a.ids["jobs"]]
+
+
+async def _caja_deuda_total(repo: Any, a: "Lavadero", t: uuid.UUID) -> list[Any]:
+    await _terminar_job_de_a(repo, a)
+    totales = await repo.debt_totals(t, _DESDE, _HASTA)
+    return _solo_id(totales.count, a.ids["jobs"])
+
+
+async def _caja_cierres_del_dia(repo: Any, a: "Lavadero", t: uuid.UUID) -> list[Any]:
+    filas = await repo.closings_of(t, INICIO_TURNO.date())
+    return [c for c in filas if c.id == a.ids["cash_closings"]]
+
+
+async def _caja_algun_cierre(repo: Any, a: "Lavadero", t: uuid.UUID) -> list[Any]:
+    """B también tiene su cierre sembrado: se anulan los de B para que cualquier `True` sea fuga."""
+    if t != a.tenant_id:
+        await repo._session.execute(
+            update(CashClosing)
+            .where(CashClosing.tenant_id == t)
+            .values(voided_at=datetime.now(UTC), void_reason=VoidReason.ERROR_DE_CARGA)
+        )
+    return _solo_id(await repo.any_closing(t), a.ids["cash_closings"])
 
 
 CASOS_PROPIOS: dict[tuple[str, str], Caso] = {
@@ -539,6 +623,21 @@ CASOS_PROPIOS: dict[tuple[str, str], Caso] = {
     ("CrmRepository", "history"): _crm_historial,
     ("CrmRepository", "last_job_of_vehicle"): _crm_ultimo_trabajo,
     ("CrmRepository", "service_names"): _crm_servicios,
+    ("PaymentRepository", "list_tips_for_job"): _propinas_del_job,
+    ("CashRepository", "breakdown"): _caja_breakdown,
+    ("CashRepository", "movements"): _caja_movimientos,
+    ("CashRepository", "method_labels"): lambda r, a, t: _valores(
+        r.method_labels(t, [a.ids["payment_methods"]])
+    ),
+    ("CashRepository", "tip_rows"): _caja_propinas,
+    ("CashRepository", "invoiced"): _caja_facturado,
+    ("CashRepository", "debts"): _caja_deudas,
+    ("CashRepository", "debt_totals"): _caja_deuda_total,
+    ("CashRepository", "closings_of"): _caja_cierres_del_dia,
+    ("CashRepository", "any_closing"): _caja_algun_cierre,
+    ("CashRepository", "closing_by_key"): lambda r, a, t: r.closing_by_key(
+        t, a.claves["closing_key"]
+    ),
     ("UserRepository", "get_active"): lambda r, a, t: r.get_active(a.ids["users"], t),
     ("UserRepository", "list_staff"): _equipo_de_a,
     ("PermissionProfileRepository", "count_alive_staff"): _perfil_en_uso,
