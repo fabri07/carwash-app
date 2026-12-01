@@ -12,6 +12,7 @@ import {
   LayoutDashboard,
   Settings,
   Tags,
+  UserRound,
   Users,
   type LucideIcon,
 } from "lucide-react";
@@ -61,6 +62,8 @@ export const NAV_ITEMS: NavItem[] = [
     permission: "AGENDA_VER",
     badge: InboxBadge,
   },
+  // Buscador y ficha de clientes (PR 7.4).
+  { label: "Clientes", href: "/clientes", icon: UserRound, permission: "CLIENTES_VER" },
   {
     label: "Catálogo",
     href: "/catalogo",
