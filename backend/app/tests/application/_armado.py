@@ -19,6 +19,7 @@ from app.application.services import (
     BookingService,
     CashService,
     CatalogService,
+    CrmService,
     CustomerService,
     DepositResolutionService,
     JobService,
@@ -83,6 +84,10 @@ class Lavadero:
     @property
     def jobs(self) -> JobService:
         return JobService(self.session, self.tenant_id, self.owner_id)
+
+    @property
+    def crm(self) -> CrmService:
+        return CrmService(self.session, self.tenant_id, self.owner_id)
 
     @property
     def caja(self) -> CashService:

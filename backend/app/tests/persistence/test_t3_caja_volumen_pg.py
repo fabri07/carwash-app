@@ -4,11 +4,11 @@ El oráculo de los totales sale de `payments` con SQL directo (no de `cash_movem
 de la app), así que un error compartido de la base común del resumen y del libro igual se ve.
 Datos sintéticos; el relleno masivo se inserta con el superusuario clonando pagos reales.
 """
+# ruff: noqa: E501, F811, E731
 
 import csv
 import io
 import time as reloj
-import uuid
 from datetime import UTC, date, datetime, time, timedelta
 
 import pytest
@@ -61,7 +61,9 @@ async def _relleno(admin, tenant, job_id: str, n: int, medios: tuple[str, str]):
             {"t": str(tenant), "m1": medios[0], "m2": medios[1], "ini": inicio},
         )
         await conn.execute(
-            text("UPDATE tp SET commission_cents = ((amount_cents * commission_bps) + 5000) / 10000")
+            text(
+                "UPDATE tp SET commission_cents = ((amount_cents * commission_bps) + 5000) / 10000"
+            )
         )
         cols = ", ".join(
             r[0]
@@ -119,22 +121,28 @@ async def _relleno(admin, tenant, job_id: str, n: int, medios: tuple[str, str]):
 
 
 @pytest.mark.parametrize("n", [5_000, 10_050])
-async def test_volumen_libro_resumen_y_csv_coherentes(
-    http, lav, pg_admin_engine, pg_tenant_a, n
-):
+async def test_volumen_libro_resumen_y_csv_coherentes(http, lav, pg_admin_engine, pg_tenant_a, n):
     lv, cab = lav
     # etiqueta hostil para el CSV (inyección de fórmulas) y otra con coma/comillas
     jid = await _terminado(http, lv, cab)
     ahora = datetime.combine(DIA, time(12), tzinfo=CORDOBA)
     r = await http.post(
         f"/v1/jobs/{jid}/payments",
-        json={"occurred_at": _iso(ahora), "payment_method_id": str(lv.efectivo), "amount_cents": 1000},
+        json={
+            "occurred_at": _iso(ahora),
+            "payment_method_id": str(lv.efectivo),
+            "amount_cents": 1000,
+        },
         headers={**cab, **_clave()},
     )
     assert r.status_code == 200, r.text
     t = await http.post(
         f"/v1/jobs/{jid}/tips",
-        json={"occurred_at": _iso(ahora), "amount_cents": 777, "payment_method_id": str(lv.credito)},
+        json={
+            "occurred_at": _iso(ahora),
+            "amount_cents": 777,
+            "payment_method_id": str(lv.credito),
+        },
         headers={**cab, **_clave()},
     )
     assert t.status_code == 200, t.text
@@ -143,9 +151,12 @@ async def test_volumen_libro_resumen_y_csv_coherentes(
     # Oráculo: SQL sobre payments, independiente de cash_movements.
     inicio = datetime.combine(DIA, time(0), tzinfo=CORDOBA)
     fin = inicio + timedelta(days=1)
-    q = lambda extra: (  # noqa: E731
-        "SELECT coalesce(sum(amount_cents),0), coalesce(sum(commission_cents),0), count(*) "
-        "FROM payments WHERE voided_at IS NULL AND occurred_at >= :a AND occurred_at < :b " + extra
+    q = (
+        lambda extra: (  # noqa: E731
+            "SELECT coalesce(sum(amount_cents),0), coalesce(sum(commission_cents),0), count(*) "
+            "FROM payments WHERE voided_at IS NULL AND occurred_at >= :a AND occurred_at < :b "
+            + extra
+        )
     )
     sal = (await _sql(pg_admin_engine, q("AND kind = 'SALDO'"), a=inicio, b=fin))[0]
     pro = (await _sql(pg_admin_engine, q("AND kind = 'PROPINA'"), a=inicio, b=fin))[0]
@@ -153,7 +164,7 @@ async def test_volumen_libro_resumen_y_csv_coherentes(
     assert esperado_filas == n + 2
 
     t0 = reloj.perf_counter()
-    d = (await http.get("/v1/cash/day", params={"date": DIA.isoformat()}, headers=cab))
+    d = await http.get("/v1/cash/day", params={"date": DIA.isoformat()}, headers=cab)
     t_dia = reloj.perf_counter() - t0
     assert d.status_code == 200, d.text
     d = d.json()
@@ -170,7 +181,9 @@ async def test_volumen_libro_resumen_y_csv_coherentes(
                 "SELECT coalesce(sum(amount_cents),0), coalesce(sum(commission_cents),0) FROM payments "
                 "WHERE voided_at IS NULL AND occurred_at >= :a AND occurred_at < :b "
                 "AND payment_method_id = :m",
-                a=inicio, b=fin, m=medio,
+                a=inicio,
+                b=fin,
+                m=medio,
             )
         )[0]
         assert por_medio[str(medio)]["net_cents"] == fila[0]
@@ -195,7 +208,9 @@ async def test_volumen_libro_resumen_y_csv_coherentes(
         for m in pag["items"]:
             assert m["id"] not in vistos, "movimiento repetido entre páginas"
             vistos[m["id"]] = m["amount_cents"]
-            por_metodo[m["payment_method_id"]] = por_metodo.get(m["payment_method_id"], 0) + m["amount_cents"]
+            por_metodo[m["payment_method_id"]] = (
+                por_metodo.get(m["payment_method_id"], 0) + m["amount_cents"]
+            )
         offset += 200
         if offset >= pag["total"]:
             break
@@ -243,7 +258,14 @@ async def test_volumen_libro_resumen_y_csv_coherentes(
 
 async def test_csv_inyeccion_de_formulas_y_escape(http, lav, pg_admin_engine):
     lv, cab = lav
-    etiquetas = ['=HYPERLINK("http://x.invalid","y")', "+1+1", "-2", "@SUM(A1)", "\tTAB", "a,b \"c\"\nd"]
+    etiquetas = [
+        '=HYPERLINK("http://x.invalid","y")',
+        "+1+1",
+        "-2",
+        "@SUM(A1)",
+        "\tTAB",
+        'a,b "c"\nd',
+    ]
     # (se cargan por SQL con el superusuario para no depender de validaciones de la etiqueta)
     jid = await _terminado(http, lv, cab)
     ahora = datetime.now(UTC)

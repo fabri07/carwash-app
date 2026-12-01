@@ -1,13 +1,14 @@
 """T3 (tester independiente) de la F7 PR 7.1: caja contra **Postgres real** — M1, M2, M3, M4, M6, M8,
 M10, M11. Pedidos HTTP en paralelo, una sesión/transacción por pedido (NullPool). Datos sintéticos.
 """
+# ruff: noqa: E501
 
 import asyncio
 import csv
 import io
 import uuid
 from collections.abc import AsyncGenerator
-from datetime import UTC, date, datetime, time, timedelta
+from datetime import UTC, date, datetime, time
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -259,11 +260,16 @@ async def test_cierres_simultaneos_misma_clave_un_solo_cierre_vivo(http, lav, pg
     dia = datetime.now(CORDOBA).date()
     clave = _clave("cie")
     rs = await asyncio.gather(
-        *(http.post("/v1/cash/closings", json=_cierre(lv, dia), headers={**cab, **clave}) for _ in range(6))
+        *(
+            http.post("/v1/cash/closings", json=_cierre(lv, dia), headers={**cab, **clave})
+            for _ in range(6)
+        )
     )
     assert all(r.status_code == 201 for r in rs), [(r.status_code, r.text) for r in rs]
     assert len({r.json()["id"] for r in rs}) == 1
-    vivos = await _sql(pg_admin_engine, "SELECT count(*) FROM cash_closings WHERE voided_at IS NULL")
+    vivos = await _sql(
+        pg_admin_engine, "SELECT count(*) FROM cash_closings WHERE voided_at IS NULL"
+    )
     assert vivos[0][0] == 1
 
 
@@ -282,7 +288,9 @@ async def test_cierres_simultaneos_claves_distintas_uno_gana_y_el_resto_closing_
         (r.status_code, r.text) for r in rs
     ]
     assert {r.json()["detail"]["code"] for r in rs if r.status_code == 409} == {"CLOSING_EXISTS"}
-    vivos = await _sql(pg_admin_engine, "SELECT count(*) FROM cash_closings WHERE voided_at IS NULL")
+    vivos = await _sql(
+        pg_admin_engine, "SELECT count(*) FROM cash_closings WHERE voided_at IS NULL"
+    )
     assert vivos[0][0] == 1
 
 
@@ -315,7 +323,8 @@ async def test_m11_el_cierre_no_se_reescribe_con_cobros_posteriores(http, lav):
     hoy = datetime.now(CORDOBA).date()
     jid = await _terminado(http, lv, cab)
     r = await http.post(
-        "/v1/cash/closings", json=_cierre(lv, hoy, opening_cents=0, counted_cents=0),
+        "/v1/cash/closings",
+        json=_cierre(lv, hoy, opening_cents=0, counted_cents=0),
         headers={**cab, **_clave()},
     )
     assert r.status_code == 201
@@ -359,7 +368,7 @@ async def test_propina_antes_del_saldo_no_baja_la_deuda_ni_asienta_y_entra_en_ca
     en = [e for e in ag.json()["entries"] if e.get("job_id") == jid]
     assert en, ag.json()
     blob = str(en[0])
-    assert f"'balance_due_cents': {PRECIO_FIJO}" in blob or f"'paid_cents': 0" in blob, blob
+    assert f"'balance_due_cents': {PRECIO_FIJO}" in blob or "'paid_cents': 0" in blob, blob
     # caja: propina en caja y en tips, NO en cobrado; deuda intacta
     d = (await http.get("/v1/cash/day", params={"date": hoy}, headers=cab)).json()
     assert d["tips_cents"] == PRECIO_FIJO and d["collected_cents"] == 0
@@ -394,9 +403,7 @@ async def test_propina_antes_del_saldo_no_baja_la_deuda_ni_asienta_y_entra_en_ca
     assert v2.status_code in (200, 409, 422), v2.text  # no doble resta, no 500
     d = (await http.get("/v1/cash/day", params={"date": hoy}, headers=cab)).json()
     assert d["tips_cents"] == 0 and d["cash_cents"] == PRECIO_FIJO
-    bolsa = (
-        await http.get("/v1/cash/tips", params={"from": hoy, "to": hoy}, headers=cab)
-    ).json()
+    bolsa = (await http.get("/v1/cash/tips", params={"from": hoy, "to": hoy}, headers=cab)).json()
     assert bolsa["gross_cents"] == 0 and bolsa["lines"] == []
     mov = await _sql(
         pg_admin_engine,
@@ -475,7 +482,8 @@ async def test_m8_frontera_de_medianoche_cordoba_resumen_libro_csv_coinciden(htt
     assert sorted(m["amount_cents"] for m in libro["items"]) == [2_000, 4_000]
     assert libro["total"] == 2
     csvr = await http.get(
-        "/v1/cash/movements/export.csv", params={"from": "2026-11-10", "to": "2026-11-10"},
+        "/v1/cash/movements/export.csv",
+        params={"from": "2026-11-10", "to": "2026-11-10"},
         headers=cab,
     )
     assert csvr.status_code == 200 and csvr.headers["x-truncated"] == "false"

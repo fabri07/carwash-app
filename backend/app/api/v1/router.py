@@ -11,6 +11,7 @@ from app.api.v1 import (
     cancellations,
     cash,
     catalog,
+    customers,
     jobs,
     onboarding,
     permission_profiles,
@@ -53,4 +54,6 @@ api_router.include_router(jobs.manual_bookings, prefix="/bookings", tags=["Turno
 api_router.include_router(bookings.incident_marks, prefix="/incident-marks", tags=["Turnos"])
 api_router.include_router(cancellations.router, prefix="/cancellations", tags=["Turnos"])
 api_router.include_router(jobs.router, prefix="/jobs", tags=["Operación"])
+api_router.include_router(customers.router, prefix="/customers", tags=["Clientes"])
+api_router.include_router(customers.vehicles, prefix="/vehicles", tags=["Clientes"])
 api_router.include_router(cash.router, prefix="/cash", tags=["Caja"])

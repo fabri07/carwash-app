@@ -345,6 +345,44 @@ INTENTOS: dict[str, Intento] = {
         lambda lv, ib, x: lv.jobs.record_payment(ib["job_finalizado"], lv.pago(1_000, medio=x)),
         "JobService.record_payment:payment.payment_method_id",
     ),
+    # ── CrmService (F7) ──
+    "crm.get": Intento("cliente", "customers", lambda lv, ib, x: lv.crm.get(x), "CrmService.get"),
+    "crm.history": Intento(
+        "cliente",
+        "customers",
+        lambda lv, ib, x: lv.crm.history(x, limit=10, offset=0),
+        "CrmService.history",
+    ),
+    "crm.update": Intento(
+        "cliente",
+        "customers",
+        lambda lv, ib, x: lv.crm.update(x, {"name": "Nombre Corregido"}),
+        "CrmService.update",
+    ),
+    "crm.update_vehicle": Intento(
+        "vehiculo",
+        "vehicles",
+        lambda lv, ib, x: lv.crm.update_vehicle(x, {"color": "Rojo"}),
+        "CrmService.update_vehicle",
+    ),
+    "crm.link_vehicle": Intento(
+        "cliente",
+        "customers",
+        lambda lv, ib, x: lv.crm.link_vehicle(x, ib["vehiculo"]),
+        "CrmService.link_vehicle",
+    ),
+    "crm.link_vehicle.vehiculo": Intento(
+        "vehiculo",
+        "vehicles",
+        lambda lv, ib, x: lv.crm.link_vehicle(ib["cliente"], x),
+        "CrmService.link_vehicle",
+    ),
+    "crm.unlink_vehicle": Intento(
+        "cliente",
+        "customer_vehicles",
+        lambda lv, ib, x: lv.crm.unlink_vehicle(x, ib["vehiculo"]),
+        "CrmService.unlink_vehicle",
+    ),
     "job.record_tip": Intento(
         "job_finalizado",
         "jobs",

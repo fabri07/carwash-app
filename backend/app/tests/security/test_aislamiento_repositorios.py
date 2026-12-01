@@ -77,8 +77,14 @@ REPOS_BASE: list[type[BaseRepository[Any]]] = [
 #: Repositorios que NO heredan de `BaseRepository` y que este archivo cubre a mano.
 #: `JobEventRepository`: `job_events` es append-only, sin anulación (X8).
 #: `DayRepository`: solo lecturas de la agenda del día (F6), sin modelo propio.
+#: `CrmRepository`: consultas de clientes y vehículos (F7), agregados sin modelo propio.
 #: `CashRepository`: consultas de la caja (F7), agregados sin modelo propio.
-REPOS_SIN_BASE_CUBIERTOS = {"JobEventRepository", "DayRepository", "CashRepository"}
+REPOS_SIN_BASE_CUBIERTOS = {
+    "JobEventRepository",
+    "DayRepository",
+    "CrmRepository",
+    "CashRepository",
+}
 #: Métodos del repositorio sin base que pasan por los tests genéricos de lectura.
 GENERICOS_SIN_BASE = {("JobEventRepository", "get_by_id"), ("JobEventRepository", "list_by_tenant")}
 
@@ -420,6 +426,67 @@ async def _terminar_job_de_a(repo: Any, a: "Lavadero") -> None:
     )
 
 
+# ── F7 · clientes y vehículos: las consultas agregadas ──────────────────────
+
+
+async def _crm_buscar(repo: Any, a: "Lavadero", t: uuid.UUID) -> list[Any]:
+    # B tiene su propio cliente con el mismo patrón de nombre: se mira que no aparezca el de A.
+    clientes, _ = await repo.search(
+        t, name_words=["cliente"], e164=None, phone_digits=None, plate=None, limit=500, offset=0
+    )
+    return [c for c in clientes if c.id == a.ids["customers"]]
+
+
+async def _crm_buscar_por_patente(repo: Any, a: "Lavadero", t: uuid.UUID) -> list[Any]:
+    clientes, _ = await repo.search(
+        t,
+        name_words=[],
+        e164=None,
+        phone_digits=None,
+        plate=a.claves["plate"],
+        limit=500,
+        offset=0,
+    )
+    return [c for c in clientes if c.id == a.ids["customers"]]
+
+
+async def _crm_buscar_las_dos(repo: Any, a: "Lavadero", t: uuid.UUID) -> list[Any]:
+    por_nombre = await _crm_buscar(repo, a, t)
+    return por_nombre + await _crm_buscar_por_patente(repo, a, t)
+
+
+async def _crm_listar(repo: Any, a: "Lavadero", t: uuid.UUID) -> list[Any]:
+    clientes, _ = await repo.list_all(t, limit=500, offset=0)
+    return [c for c in clientes if c.id == a.ids["customers"]]
+
+
+async def _crm_autos_del_cliente(repo: Any, a: "Lavadero", t: uuid.UUID) -> list[Any]:
+    por_cliente = await repo.vehicles_of(t, [a.ids["customers"]])
+    return [v for lista in por_cliente.values() for v, _primario in lista]
+
+
+async def _crm_estadisticas(repo: Any, a: "Lavadero", t: uuid.UUID) -> list[Any]:
+    await _terminar_job_de_a(repo, a)
+    stats = await repo.stats(t, [a.ids["customers"]])
+    cliente = a.ids["customers"]
+    return [SimpleNamespace(id=cliente)] if cliente in stats and stats[cliente].debt_cents else []
+
+
+async def _crm_historial(repo: Any, a: "Lavadero", t: uuid.UUID) -> list[Any]:
+    filas, _ = await repo.history(t, a.ids["customers"], limit=50, offset=0)
+    return [f.job for f in filas]
+
+
+async def _crm_ultimo_trabajo(repo: Any, a: "Lavadero", t: uuid.UUID) -> list[Any]:
+    fila = await repo.last_job_of_vehicle(t, a.ids["vehicles"])
+    return [fila.job] if fila is not None else []
+
+
+async def _crm_servicios(repo: Any, a: "Lavadero", t: uuid.UUID) -> list[Any]:
+    nombres = await repo.service_names(t, [a.ids["jobs"]])
+    return [SimpleNamespace(id=a.ids["jobs"])] if nombres else []
+
+
 async def _vuelta_propina(repo: Any, a: "Lavadero") -> None:
     """El pago sembrado de A pasa a propina (tiene job: pasa el CHECK)."""
     await repo._session.execute(
@@ -545,6 +612,17 @@ CASOS_PROPIOS: dict[tuple[str, str], Caso] = {
     ("CashMovementRepository", "find_by_payment"): lambda r, a, t: r.find_by_payment(
         a.ids["payments"], t
     ),
+    ("CrmRepository", "search"): _crm_buscar_las_dos,
+    ("CrmRepository", "list_all"): _crm_listar,
+    ("CrmRepository", "vehicles_of"): _crm_autos_del_cliente,
+    ("CrmRepository", "active_links"): lambda r, a, t: r.active_links(t, a.ids["customers"]),
+    ("CrmRepository", "customers_of_vehicle"): lambda r, a, t: r.customers_of_vehicle(
+        t, a.ids["vehicles"]
+    ),
+    ("CrmRepository", "stats"): _crm_estadisticas,
+    ("CrmRepository", "history"): _crm_historial,
+    ("CrmRepository", "last_job_of_vehicle"): _crm_ultimo_trabajo,
+    ("CrmRepository", "service_names"): _crm_servicios,
     ("PaymentRepository", "list_tips_for_job"): _propinas_del_job,
     ("CashRepository", "breakdown"): _caja_breakdown,
     ("CashRepository", "movements"): _caja_movimientos,

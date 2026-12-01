@@ -381,3 +381,79 @@ cierre sintético del seed ahora cuadra con lo esperado (no muestra un faltante 
 fue debiendo. `GET /cash/day` suma `arrears_cents` y `arrears_debtors` (la **mora**: `COBRADO`/`RETIRADO` con
 saldo, o sea retirado debiendo o cobrado con un cobro anulado) y cada renglón de `GET /cash/debts` trae su
 `status` (`FINALIZADO` = en el mostrador). `pending_cents` y `debtors` no cambian de significado.
+
+---
+
+## 15. Adenda del PR 7.2 (backend de clientes y vehículos) — decisiones al construir
+
+Lo que el contrato dejó abierto o contradecía el código, resuelto con lo conservador. Nada de esto
+cambia las decisiones del dueño (§0). Sin migración: `customers`, `vehicles` y `customer_vehicles`
+ya existían.
+
+**15.1 "Lavado cobrado" exige saldo ≤ 0 también en `COBRADO` (§5.4).** El contrato lo decía
+asimétrico ("`COBRADO`, o `RETIRADO` con saldo ≤ 0") y a la vez que anular un cobro saca al job de la
+definición sin reabrirlo. Un `COBRADO` al que le anularon el cobro (adenda C3 de la F3) conserva el
+estado y debe plata: no es un lavado cobrado. La definición queda una sola, **job vivo en `COBRADO` o
+`RETIRADO` con saldo derivado ≤ 0**, y F7C la reusa para los sellos. La deuda de ese job aparece en la
+ficha. El saldo sale solo de los pagos del servicio (M4): una propina no mueve lavados, facturado ni
+deuda.
+
+**15.2 Búsqueda (§5.5).** Se aplican las tres condiciones en OR sobre clientes **vivos**:
+nombre sin tildes ni mayúsculas (plegado en SQL con `replace` antes de `lower`, que en SQLite es solo
+ASCII), teléfono (el E.164 exacto si el texto normaliza, o sufijo desde 6 dígitos sobre `phone_e164`) y
+patente (exacta, o por prefijo desde 3 caracteres, solo de autos con vínculo vigente: un auto sin
+cliente no trae a nadie). El `%` y el `_` del usuario se escapan (`autoescape`). Un texto de más de 10
+caracteres (un teléfono, un nombre largo) no puede ser una patente: se descarta esa condición en vez de
+fallar. Sin texto, lista todos por nombre.
+
+**15.3 Hallazgo al construir.** `normalize_plate` levanta `InvalidPlateError` con más de 10 caracteres,
+y buscar por `+54 9 351 000-0001` la dejaba escapar. Lo cazó el test de búsqueda por teléfono; ahora la
+búsqueda lo trata como "no es patente".
+
+**15.4 Corregir un auto valida todo antes de asignar nada.** Una corrección rechazada (patente repetida,
+modelo de otra marca, texto de más de 40 caracteres) no deja el vehículo a medio modificar en la sesión.
+Que el modelo sea de la marca lo valida la aplicación (la FK compuesta no puede, F4.4). `null` en marca,
+modelo, color, tamaño o patente limpia el dato (sin patente, el auto queda anónimo).
+
+**15.5 Códigos de error.** Se suman `PHONE_TAKEN` y `PLATE_TAKEN` al catálogo (409). Un teléfono que no
+es un móvil argentino válido es 422 `INVALID_PHONE` (el existente del turnero): **una escritura nunca
+adivina**, a diferencia de `resolve_by_phone` que guarda lo tipeado en `phone_raw`. Un cliente o auto
+ajeno o inexistente es el mismo 404.
+
+**15.6 Vínculos.** Vincular es idempotente; con `is_primary` deja a los demás como secundarios.
+Desvincular cierra la vigencia (`valid_to`) y el auto sigue existiendo; sin vínculo vigente, 404.
+
+**15.7 CSV de clientes.** `REPORTES_VER`, con BOM, `X-Truncated` y el mismo escape de fórmulas que el
+de caja. Columnas: nombre, teléfono, email, patentes, lavados, facturado (centavos y pesos con coma),
+última visita y deuda.
+
+**15.8 Diferido, con motivo.** La subconsulta de "pagado por job" está duplicada entre `CashRepository`
+(7.1) y `CrmRepository` (7.2): los dos PR salen en paralelo de `main` y no pueden depender uno del otro.
+Se unifica en un refactor chico después de mergear los dos. Los casos adversariales (volumen, búsqueda con
+miles de clientes) son de T3.
+
+**15.9 Revisión de código (`/code-review high`, 1 ronda + 1 de arreglos).** Arreglados, todos con test:
+**(importante)** buscar por nombre fallaba con puntuación o espacios repetidos (`López-García`,
+`Transporte S.A.`, `Ana  María`): la consulta se plegaba con `normalize` y la columna no. Ahora la búsqueda
+es por **palabras** (cada una tiene que estar en el nombre, en cualquier orden) y la columna también
+ignora apóstrofos, guiones y puntos (`obrien` encuentra a `O'Brien`). **(importante)** `PATCH /vehicles`
+ignoraba `vehicle_size_id: null`: ahora limpia el tamaño habitual, como marca, modelo y color.
+**(importante)** el CSV de clientes escapaba nombre y email pero no la columna de patentes, y la patente
+guarda lo tipeado (llega por la reserva pública): ahora también pasa por el escape de fórmulas.
+**(menor)** `GET /vehicles/lookup` con más de 10 caracteres es 404 (no es una patente), no 422, igual que la
+búsqueda (§15.3); con más de 20, 422 por el largo del parámetro.
+
+### 15.10 Ronda T3 (tester independiente)
+
+Tres hallazgos, resueltos en la ronda de arreglos:
+
+- **`PATCH` concurrente de teléfono o patente daba 500** en vez de 409: las asignaciones se hacían antes de
+  entrar a `guarded_savepoint` y el flush de `begin_nested()` emitía el UPDATE fuera de la guarda. Ahora
+  se valida todo antes y se asigna dentro del savepoint.
+- **Varios vehículos "principal" en una carrera:** `link_vehicle` toma la fila del cliente como lock.
+- **`0351 15 123-4567` no encontraba a `+54 9 351 123-4567` (§5.5):** la búsqueda quita el `15` local
+  (área de 2 a 4 cifras) y compara el abonado.
+
+Riesgo anotado, sin acción: la búsqueda es un seq scan acotado por negocio (40 a 50 ms con 20.000
+clientes); si escala, `pg_trgm`. Las propinas en las estadísticas de clientes se re-prueban con 7.1 ya
+en `main` (los tests T3 de clientes cubren el resto).

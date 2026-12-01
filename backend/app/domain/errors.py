@@ -36,6 +36,10 @@ class ErrorCode(StrEnum):
     BLOCKED = "BLOCKED"
     #: La acción no está permitida desde el estado actual del job (FASE-6-CONTRATO §3.2, A3).
     INVALID_TRANSITION = "INVALID_TRANSITION"
+    #: Otro cliente vivo ya tiene ese teléfono / otro vehículo vivo ya tiene esa patente
+    #: (FASE-7-CONTRATO §3.3): no se fusionan, se corrige a mano (D7-6).
+    PHONE_TAKEN = "PHONE_TAKEN"
+    PLATE_TAKEN = "PLATE_TAKEN"
     #: Ya hay un cierre de caja vivo de ese medio y ese día (FASE-7-CONTRATO §3.2, M11).
     CLOSING_EXISTS = "CLOSING_EXISTS"
     VALIDATION_ERROR = "VALIDATION_ERROR"
