@@ -98,7 +98,7 @@ describe("Modo avión: iniciar→finalizar→cobrar sin señal", () => {
 
     clockAt(T2);
     await userEvent.click(screen.getByRole("button", { name: "FINALIZAR" }));
-    await userEvent.click(await screen.findByRole("button", { name: /^COBRAR/ }));
+    await userEvent.click(await screen.findByRole("button", { name: /^COBRAR \$/ }));
 
     clockAt(T3);
     await userEvent.click(await screen.findByRole("button", { name: /CONFIRMAR COBRO/ }));
@@ -225,11 +225,11 @@ describe("Doble toque", () => {
   it("HALLAZGO: dos cobros parciales sin señal se pisan: el segundo se descarta en silencio (dedupe cobrar:<job>)", async () => {
     server.jobs.set("j1", job({ status: "FINALIZADO" }));
     renderUi(<JobPageClient id="j1" />);
-    await screen.findByRole("button", { name: /^COBRAR/ });
+    await screen.findByRole("button", { name: /^COBRAR \$/ });
     goOffline(server);
 
     // Cobro 1: $ 5.000 en efectivo.
-    await userEvent.click(screen.getByRole("button", { name: /^COBRAR/ }));
+    await userEvent.click(screen.getByRole("button", { name: /^COBRAR \$/ }));
     const amount = await screen.findByLabelText("Importe");
     await userEvent.clear(amount);
     await userEvent.type(amount, "5.000");
@@ -237,7 +237,7 @@ describe("Doble toque", () => {
     await waitFor(() => expect(queueItems()).toHaveLength(1));
 
     // Cobro 2: el resto ($ 15.000), con tarjeta. La pantalla ya mostró el saldo bajado.
-    await userEvent.click(await screen.findByRole("button", { name: /^COBRAR/ }));
+    await userEvent.click(await screen.findByRole("button", { name: /^COBRAR \$/ }));
     await userEvent.click(await screen.findByRole("button", { name: /CONFIRMAR COBRO/ }));
     await new Promise((r) => setTimeout(r, 50));
 

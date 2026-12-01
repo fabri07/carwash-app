@@ -14,9 +14,9 @@ import { cn } from "@/lib/utils";
 import { operacionErrorMessage } from "./errors";
 import { Guard } from "./Guard";
 import { JobTimeline } from "./JobTimeline";
-import { applyPending, PENDING_PREFIX } from "./optimistic";
+import { applyPending, PENDING_PREFIX, tipsOf } from "./optimistic";
 import { usePendingForJob } from "./pending";
-import { PayPanel } from "./PayPanel";
+import { DeliverPanel, PayPanel, TipPanel, type TipChoice } from "./PayPanel";
 import { useNow } from "./useNow";
 import { QueueBanner } from "./QueueBanner";
 import { useBusinessTimeZone, useJob, usePaymentMethods } from "./queries";
@@ -51,6 +51,8 @@ function JobScreen({ id }: { id: string }) {
   const { exec, busy, notice } = useActionRunner();
   const now = useNow(TICK_MS);
   const [paying, setPaying] = useState(false);
+  const [delivering, setDelivering] = useState(false);
+  const [tipping, setTipping] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const [voiding, setVoiding] = useState<string | null>(null);
 
@@ -89,6 +91,12 @@ function JobScreen({ id }: { id: string }) {
   const canOperate = can("JOBS_OPERAR");
   const canCharge = can("COBROS_REGISTRAR");
   const canVoid = can("COBROS_ANULAR");
+  const tips = tipsOf(job);
+  const voidingTip = tips.some((t) => t.id === voiding);
+  const finished =
+    job.status === "FINALIZADO" || job.status === "COBRADO" || job.status === "RETIRADO";
+  const canDeliver = job.status === "FINALIZADO" || job.status === "COBRADO";
+  const methodsError = methods.isError && !methods.data;
   const delayDue =
     job.status === "PRESENTE" &&
     job.cancel_delay_from !== null &&
@@ -117,6 +125,23 @@ function JobScreen({ id }: { id: string }) {
       ...(amountCents ? { amount_cents: amountCents } : {}),
     });
     if (out && out.status !== "error") setPaying(false);
+  };
+
+  const deliver = async (methodId: string, tip: TipChoice | undefined) => {
+    // Una sola clave por job: el servidor deriva `:saldo`, `:tip` y `:pickup` de la del llamador.
+    const out = await act(KINDS.chargeDeliver, "chargeDeliver", "cobrar-entregar", {
+      payment_method_id: methodId,
+      ...(tip ? { tip: { amount_cents: tip.amountCents, payment_method_id: tip.methodId } } : {}),
+    });
+    if (out && out.status !== "error") setDelivering(false);
+  };
+  const leaveTip = async (tip: TipChoice) => {
+    // N = propinas ya cargadas: un doble toque comparte N, una segunda propina legítima no.
+    const out = await act(KINDS.tip, "tip", `propina#${tips.length}`, {
+      amount_cents: tip.amountCents,
+      payment_method_id: tip.methodId,
+    });
+    if (out && out.status !== "error") setTipping(false);
   };
 
   return (
@@ -200,41 +225,94 @@ function JobScreen({ id }: { id: string }) {
       )}
 
       {/* Cobrar vale con saldo en FINALIZADO, RETIRADO con deuda y COBRADO con saldo por un cobro anulado. */}
-      {canCharge && job.status !== "CANCELADO_DEMORA" && job.balance_due_cents > 0 && (
+      {canCharge &&
+        !delivering &&
+        job.status !== "CANCELADO_DEMORA" &&
+        job.balance_due_cents > 0 && (
+          <div className="space-y-3">
+            {!paying ? (
+              <Button
+                className={BIG_ACTION}
+                disabled={busy || !methods.data}
+                onClick={() => setPaying(true)}
+              >
+                COBRAR {formatARS(job.balance_due_cents)}
+              </Button>
+            ) : null}
+            {!paying && methods.isError && (
+              <div
+                role="alert"
+                className="space-y-2 rounded-md border border-destructive p-3 text-sm"
+              >
+                <p>No se pudieron cargar los medios de pago, así que todavía no se puede cobrar.</p>
+                <Button variant="outline" onClick={() => void methods.refetch()}>
+                  Reintentar
+                </Button>
+              </div>
+            )}
+            {paying && (
+              <PayPanel
+                balanceCents={job.balance_due_cents}
+                methods={methods.data?.items ?? []}
+                busy={busy}
+                onConfirm={(methodId, amount) => void pay(methodId, amount)}
+                onCancel={() => setPaying(false)}
+              />
+            )}
+          </div>
+        )}
+
+      {/* Cobrar y entregar (D7-2): desde FINALIZADO o COBRADO; con saldo 0 solo deja la propina y entrega. */}
+      {canCharge && canDeliver && !paying && !tipping && (
         <div className="space-y-3">
-          {!paying ? (
+          {!delivering ? (
             <Button
               className={BIG_ACTION}
               disabled={busy || !methods.data}
-              onClick={() => setPaying(true)}
+              onClick={() => setDelivering(true)}
             >
-              COBRAR {formatARS(job.balance_due_cents)}
+              COBRAR Y ENTREGAR
             </Button>
-          ) : null}
-          {!paying && methods.isError && (
-            <div
-              role="alert"
-              className="space-y-2 rounded-md border border-destructive p-3 text-sm"
-            >
-              <p>No se pudieron cargar los medios de pago, así que todavía no se puede cobrar.</p>
-              <Button variant="outline" onClick={() => void methods.refetch()}>
-                Reintentar
-              </Button>
-            </div>
-          )}
-          {paying && (
-            <PayPanel
+          ) : (
+            <DeliverPanel
               balanceCents={job.balance_due_cents}
               methods={methods.data?.items ?? []}
               busy={busy}
-              onConfirm={(methodId, amount) => void pay(methodId, amount)}
-              onCancel={() => setPaying(false)}
+              onConfirm={(methodId, tip) => void deliver(methodId, tip)}
+              onCancel={() => setDelivering(false)}
+            />
+          )}
+          {!delivering && methodsError && job.balance_due_cents === 0 && (
+            <p role="alert" className="text-sm text-destructive">
+              No se pudieron cargar los medios de pago.
+            </p>
+          )}
+        </div>
+      )}
+
+      {canCharge && finished && !paying && !delivering && (
+        <div className="space-y-3">
+          {!tipping ? (
+            <Button
+              variant="outline"
+              className={cn(TOUCH_TARGET, "w-full")}
+              disabled={busy || !methods.data}
+              onClick={() => setTipping(true)}
+            >
+              Dejar propina
+            </Button>
+          ) : (
+            <TipPanel
+              methods={methods.data?.items ?? []}
+              busy={busy}
+              onConfirm={(tip) => void leaveTip(tip)}
+              onCancel={() => setTipping(false)}
             />
           )}
         </div>
       )}
 
-      {canOperate && (job.status === "FINALIZADO" || job.status === "COBRADO") && (
+      {canOperate && (job.status === "FINALIZADO" || job.status === "COBRADO") && !delivering && (
         <Button
           variant={job.status === "COBRADO" ? "default" : "outline"}
           className={job.status === "COBRADO" ? BIG_ACTION : "min-h-14 w-full text-lg font-bold"}
@@ -282,6 +360,45 @@ function JobScreen({ id }: { id: string }) {
         </ul>
       </section>
 
+      {tips.length > 0 && (
+        <section aria-labelledby="tips-title" className="space-y-2">
+          <h2 id="tips-title" className="text-lg font-semibold">
+            Propinas
+          </h2>
+          <p className="text-xs text-muted-foreground">
+            Van aparte del servicio: no cuentan para el total ni para el saldo.
+          </p>
+          <ul className="space-y-2">
+            {tips.map((p) => (
+              <li key={p.id} className="flex items-center justify-between gap-2 text-sm">
+                <span className={cn(p.voided && "text-muted-foreground line-through")}>
+                  Propina {formatARS(p.amount_cents)} · {formatStamp(p.occurred_at, timeZone)}
+                </span>
+                {p.voided ? (
+                  <span className="text-xs text-muted-foreground">Anulada</span>
+                ) : voidPending.has(p.id) ? (
+                  <span className="text-xs font-medium">Anulación pendiente</span>
+                ) : p.id.startsWith(PENDING_PREFIX) ? (
+                  <span className="text-xs font-medium">Pendiente</span>
+                ) : (
+                  canVoid && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className={TOUCH_TARGET}
+                      disabled={busy}
+                      onClick={() => setVoiding(p.id)}
+                    >
+                      Anular propina
+                    </Button>
+                  )
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       {canOperate && (job.status === "PRESENTE" || job.status === "EN_PROCESO") && (
         <Link
           href={`/operacion/${id}/recepcion`}
@@ -311,10 +428,14 @@ function JobScreen({ id }: { id: string }) {
       <ReasonDialog
         open={voiding !== null}
         onOpenChange={(open) => !open && setVoiding(null)}
-        title="Anular cobro"
-        description="El cobro queda anulado y el saldo vuelve a deber. Escribí el motivo."
+        title={voidingTip ? "Anular propina" : "Anular cobro"}
+        description={
+          voidingTip
+            ? "La propina queda anulada y sale de la caja y de la bolsa. El saldo del servicio no cambia. Escribí el motivo."
+            : "El cobro queda anulado y el saldo vuelve a deber. Escribí el motivo."
+        }
         label="Motivo"
-        confirmLabel="Anular cobro"
+        confirmLabel={voidingTip ? "Anular propina" : "Anular cobro"}
         variant="destructive"
         onSubmit={async (reason) => {
           const out = await exec(
