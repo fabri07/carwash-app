@@ -13,6 +13,7 @@ import {
   Settings,
   Tags,
   Users,
+  Wallet,
   type LucideIcon,
 } from "lucide-react";
 
@@ -61,6 +62,8 @@ export const NAV_ITEMS: NavItem[] = [
     permission: "AGENDA_VER",
     badge: InboxBadge,
   },
+  // Caja del día, libro, propinas y cierres (PR 7.3).
+  { label: "Caja", href: "/caja", icon: Wallet, permission: "CAJA_VER" },
   {
     label: "Catálogo",
     href: "/catalogo",

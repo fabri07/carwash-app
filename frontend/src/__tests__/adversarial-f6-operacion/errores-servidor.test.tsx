@@ -93,7 +93,7 @@ const ACTIONS: {
     over: { status: "FINALIZADO" },
     url: /\/payments$/,
     click: async () => {
-      await userEvent.click(await screen.findByRole("button", { name: /^COBRAR/ }));
+      await userEvent.click(await screen.findByRole("button", { name: /^COBRAR \$/ }));
       await userEvent.click(await screen.findByRole("button", { name: /CONFIRMAR COBRO/ }));
     },
   },
@@ -162,7 +162,7 @@ describe("Cada acción × cada error del servidor (en línea)", () => {
       times: -1,
     });
     renderUi(<JobPageClient id="j1" />);
-    await userEvent.click(await screen.findByRole("button", { name: /^COBRAR/ }));
+    await userEvent.click(await screen.findByRole("button", { name: /^COBRAR \$/ }));
     const amount = await screen.findByLabelText("Importe");
     await userEvent.clear(amount);
     await userEvent.type(amount, "5.000");
@@ -183,7 +183,7 @@ describe("Cada acción × cada error del servidor (en línea)", () => {
   it("cobrar de más (422) no deja el job con saldo distinto en pantalla", async () => {
     server = createServer([job({ status: "FINALIZADO" })]);
     renderUi(<JobPageClient id="j1" />);
-    await userEvent.click(await screen.findByRole("button", { name: /^COBRAR/ }));
+    await userEvent.click(await screen.findByRole("button", { name: /^COBRAR \$/ }));
     const amount = await screen.findByLabelText("Importe");
     await userEvent.clear(amount);
     await userEvent.type(amount, "99.999");

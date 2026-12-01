@@ -84,9 +84,9 @@ describe("Lo que queda en localStorage al encolar", () => {
   it("un toque de INICIAR/FINALIZAR/COBRAR/RETIRAR sin señal guarda SOLO ids y el cuerpo mínimo, sin datos del cliente", async () => {
     server = createServer([job({ status: "FINALIZADO" })]);
     renderUi(<JobPageClient id="j1" />);
-    await screen.findByRole("button", { name: /^COBRAR/ });
+    await screen.findByRole("button", { name: /^COBRAR \$/ });
     goOffline(server);
-    await userEvent.click(screen.getByRole("button", { name: /^COBRAR/ }));
+    await userEvent.click(screen.getByRole("button", { name: /^COBRAR \$/ }));
     await userEvent.click(await screen.findByRole("button", { name: /CONFIRMAR COBRO/ }));
     await userEvent.click(await screen.findByRole("button", { name: "RETIRAR" }));
     await waitFor(() => expect(queueItems()).toHaveLength(2));
@@ -226,9 +226,9 @@ describe("Nada de PII en URLs, consola, banner ni mensajes", () => {
   it("flujo completo con errores y reconexión: la consola no recibe nombre, teléfono, patente ni email", async () => {
     server = createServer([job({ status: "FINALIZADO" })]);
     renderUi(<JobPageClient id="j1" />);
-    await screen.findByRole("button", { name: /^COBRAR/ });
+    await screen.findByRole("button", { name: /^COBRAR \$/ });
     goOffline(server);
-    await userEvent.click(screen.getByRole("button", { name: /^COBRAR/ }));
+    await userEvent.click(screen.getByRole("button", { name: /^COBRAR \$/ }));
     await userEvent.click(await screen.findByRole("button", { name: /CONFIRMAR COBRO/ }));
     await waitFor(() => expect(queueItems()).toHaveLength(1));
     server.failPost.push({

@@ -9,6 +9,7 @@ import {
   type OfflineHandlers,
   type OfflinePostMeta,
 } from "@/hooks/useOfflineSubmit";
+import { cajaKeys } from "@/features/caja/queries";
 import { turnosKeys } from "@/features/turnos/queries";
 import { operacionKeys } from "./queries";
 import {
@@ -18,7 +19,9 @@ import {
   pickUpJob,
   receiveJob,
   recordInspection,
+  chargeAndDeliver,
   recordPayment,
+  recordTip,
   recordRetrospective,
   startJob,
   voidPayment,
@@ -40,6 +43,8 @@ export const KINDS = {
   pickUp: "operacion.pick-up",
   cancelDelay: "operacion.cancel-delay",
   pay: "operacion.pay",
+  tip: "operacion.tip",
+  chargeDeliver: "operacion.charge-deliver",
   void: "operacion.void",
   inspection: "operacion.inspection",
   retrospective: "operacion.retrospective",
@@ -67,7 +72,7 @@ export type Outcome =
   | { status: "queued"; httpError?: boolean }
   | { status: "error"; error: unknown };
 
-const INVALIDATE = [operacionKeys.all, turnosKeys.all];
+const INVALIDATE = [operacionKeys.all, turnosKeys.all, cajaKeys.all];
 
 /** Quiénes son un `Job` completo: se guarda en el caché para no pedirlo de nuevo. */
 function looksLikeJob(data: unknown): data is Job {
@@ -103,6 +108,8 @@ function buildHandlers(qc: QueryClient): OfflineHandlers {
     [KINDS.pickUp]: (p, k) => pickUpJob(job(p), p.body, k),
     [KINDS.cancelDelay]: (p, k) => cancelDelay(job(p), p.body, k),
     [KINDS.pay]: (p, k) => recordPayment(job(p), p.body, k),
+    [KINDS.tip]: (p, k) => recordTip(job(p), p.body, k),
+    [KINDS.chargeDeliver]: (p, k) => chargeAndDeliver(job(p), p.body, k),
     [KINDS.void]: (p, k) => voidPayment(job(p), p.paymentId as string, p.body, k),
     [KINDS.inspection]: (p, k) => recordInspection(job(p), p.body, k),
     [KINDS.retrospective]: (p, k) => recordRetrospective(p.body, k),

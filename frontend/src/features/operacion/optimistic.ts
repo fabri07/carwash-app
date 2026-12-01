@@ -14,7 +14,11 @@ export type OptimisticAction =
   | { kind: "finish"; at: string }
   | { kind: "pickUp"; at: string }
   | { kind: "cancelDelay"; at: string }
-  | { kind: "pay"; at: string; amountCents: number; id?: string };
+  | { kind: "pay"; at: string; amountCents: number; id?: string }
+  | { kind: "tip"; at: string; amountCents: number; id: string };
+
+/** Las propinas del job (la lista puede faltar en un job viejo del caché). */
+export const tipsOf = (job: Job) => job.tips ?? [];
 
 export function applyOptimistic(job: Job, action: OptimisticAction): Job {
   switch (action.kind) {
@@ -26,6 +30,22 @@ export function applyOptimistic(job: Job, action: OptimisticAction): Job {
       return { ...job, status: "RETIRADO", picked_up_at: action.at };
     case "cancelDelay":
       return { ...job, status: "CANCELADO_DEMORA" };
+    case "tip":
+      // La propina NUNCA toca el saldo, lo pagado ni el estado: solo se agrega a su lista.
+      return {
+        ...job,
+        tips: [
+          ...tipsOf(job),
+          {
+            id: `${PENDING_PREFIX}${action.id}`,
+            kind: "PROPINA" as const,
+            amount_cents: action.amountCents,
+            occurred_at: action.at,
+            payment_method_id: "",
+            voided: false,
+          },
+        ],
+      };
     case "pay": {
       const balance = Math.max(0, job.balance_due_cents - action.amountCents);
       return {
@@ -97,6 +117,38 @@ export function applyPending(
           job = applyOptimistic(job, { kind: "pay", at, amountCents, id: item.id });
         }
         break;
+      case "operacion.tip": {
+        const cents = (item.payload as { body?: { amount_cents?: number } }).body?.amount_cents;
+        if (
+          cents &&
+          (job.status === "FINALIZADO" || job.status === "COBRADO" || job.status === "RETIRADO")
+        ) {
+          job = applyOptimistic(job, { kind: "tip", at, amountCents: cents, id: item.id });
+        }
+        break;
+      }
+      case "operacion.charge-deliver": {
+        if (job.status !== "FINALIZADO" && job.status !== "COBRADO") break;
+        const body = (item.payload as { body?: { tip?: { amount_cents?: number } | null } }).body;
+        if (job.balance_due_cents > 0) {
+          job = applyOptimistic(job, {
+            kind: "pay",
+            at,
+            amountCents: job.balance_due_cents,
+            id: item.id,
+          });
+        }
+        if (body?.tip?.amount_cents) {
+          job = applyOptimistic(job, {
+            kind: "tip",
+            at,
+            amountCents: body.tip.amount_cents,
+            id: `${item.id}:tip`,
+          });
+        }
+        job = applyOptimistic(job, { kind: "pickUp", at });
+        break;
+      }
       case "operacion.void":
         if (payload.paymentId) voidPending.add(payload.paymentId);
         break;

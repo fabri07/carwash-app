@@ -193,7 +193,7 @@ describe("Job", () => {
       }),
     ]);
     const a = renderUi(<JobPageClient id="j1" />);
-    await userEvent.click(await ready(/^COBRAR/));
+    await userEvent.click(await ready(/^COBRAR \$/));
     await ready(/CONFIRMAR COBRO/);
     expectBig("cobro abierto");
     await userEvent.click(screen.getByRole("button", { name: "Anular cobro" }));

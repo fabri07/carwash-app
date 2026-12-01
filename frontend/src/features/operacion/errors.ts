@@ -10,6 +10,8 @@ export type OperacionAction =
   | "pickUp"
   | "cancelDelay"
   | "pay"
+  | "tip"
+  | "chargeDeliver"
   | "void"
   | "inspection"
   | "retrospective"
@@ -26,6 +28,9 @@ const VALIDATION: Record<OperacionAction, string> = {
   cancelDelay:
     "Todavía no se puede cancelar por demora: la demora tiene que superar la tolerancia del negocio.",
   pay: "Revisá el cobro: el medio de pago tiene que aceptar cobros y el importe no puede superar el saldo.",
+  tip: "Revisá la propina: el importe tiene que ser mayor a cero, el medio tiene que aceptar cobros y el trabajo tiene que estar terminado.",
+  chargeDeliver:
+    "No se pudo cobrar y entregar: revisá que el medio acepte cobros y que el trabajo no tenga saldo a favor (primero se devuelve).",
   void: "Escribí el motivo de la anulación.",
   inspection: "Revisá los datos de la recepción.",
   retrospective:
