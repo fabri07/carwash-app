@@ -392,7 +392,7 @@ describe("Libro de movimientos", () => {
           desde: "2026-11-01",
           hasta: "2026-11-30",
           tipo: "COBRO",
-          medio: "m1",
+          medio: "0b5c2f6e-1d3a-4c7e-9a10-2f4e6d8c0a11",
           filas: "50",
           pagina: "50",
         }}
@@ -400,10 +400,26 @@ describe("Libro de movimientos", () => {
     );
     await waitFor(() =>
       expect(cash.listMovements).toHaveBeenCalledWith(
-        { from: "2026-11-01", to: "2026-11-30", payment_method_id: "m1", kind: "COBRO" },
+        {
+          from: "2026-11-01",
+          to: "2026-11-30",
+          payment_method_id: "0b5c2f6e-1d3a-4c7e-9a10-2f4e6d8c0a11",
+          kind: "COBRO",
+        },
         { limit: 50, offset: 50 },
       ),
     );
+  });
+
+  it("un medio inválido o repetido en la URL se ignora en vez de pedirle un 422 al servidor", async () => {
+    renderUi(
+      <CajaPageClient
+        search={{ date: "2026-11-30", medio: ["abc", "def"], desde: "2026-11-30" }}
+      />,
+    );
+    await waitFor(() => expect(cash.listMovements).toHaveBeenCalled());
+    const filters = (cash.listMovements as jest.Mock).mock.calls[0][0];
+    expect(filters).not.toHaveProperty("payment_method_id");
   });
 
   it("un rango de más de 93 días se rechaza sin pedirlo al servidor", async () => {

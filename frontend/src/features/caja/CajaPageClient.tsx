@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 
@@ -27,10 +27,10 @@ export interface CajaSearch {
   date?: string;
   desde?: string;
   hasta?: string;
-  medio?: string;
-  tipo?: string;
-  pagina?: string;
-  filas?: string;
+  medio?: string | string[];
+  tipo?: string | string[];
+  pagina?: string | string[];
+  filas?: string | string[];
 }
 
 const PAGE_SIZES = [25, 50, 100];
@@ -40,6 +40,13 @@ function dayLabel(iso: string): string {
   const d = new Date(`${iso}T12:00:00Z`);
   const weekday = new Intl.DateTimeFormat("es-AR", { timeZone: "UTC", weekday: "long" }).format(d);
   return `${weekday} ${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
+}
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Un parámetro repetido (`?medio=a&medio=b`) llega como arreglo: se toma el primero. */
+function single(value: string | string[] | undefined): string | undefined {
+  return Array.isArray(value) ? value[0] : value;
 }
 
 function nonNegativeInt(value: string | undefined): number {
@@ -60,6 +67,22 @@ export function CajaPageClient({ search = {} }: { search?: CajaSearch }) {
   );
 }
 
+function fromSearch(search: CajaSearch) {
+  const medio = single(search.medio);
+  const filas = Number(single(search.filas));
+  return {
+    picked: search.date && isIsoDate(search.date) ? search.date : null,
+    ledger: {
+      from: search.desde && isIsoDate(search.desde) ? search.desde : "",
+      to: search.hasta && isIsoDate(search.hasta) ? search.hasta : "",
+      method: medio && UUID_RE.test(medio) ? medio : "",
+      kind: single(search.tipo) ?? "",
+      offset: nonNegativeInt(single(search.pagina)),
+      limit: PAGE_SIZES.includes(filas) ? filas : PAGE_SIZES[0]!,
+    },
+  };
+}
+
 function Caja({ search }: { search: CajaSearch }) {
   const can = useCan();
   const router = useRouter();
@@ -70,17 +93,20 @@ function Caja({ search }: { search: CajaSearch }) {
   const today = todayInZone(new Date(now), timeZone);
   const methods = usePaymentMethods();
 
-  const [picked, setPicked] = useState<string | null>(
-    search.date && isIsoDate(search.date) ? search.date : null,
-  );
-  const [ledger, setLedger] = useState({
-    from: search.desde && isIsoDate(search.desde) ? search.desde : "",
-    to: search.hasta && isIsoDate(search.hasta) ? search.hasta : "",
-    method: search.medio ?? "",
-    kind: search.tipo ?? "",
-    offset: nonNegativeInt(search.pagina),
-    limit: PAGE_SIZES.includes(Number(search.filas)) ? Number(search.filas) : PAGE_SIZES[0]!,
-  });
+  const initial = fromSearch(search);
+  const [picked, setPicked] = useState<string | null>(initial.picked);
+  const [ledger, setLedger] = useState(initial.ledger);
+  // Última URL que armó esta pantalla: si `search` cambia por otro lado (el enlace "Caja" del menú,
+  // atrás/adelante, un enlace pegado), el estado la sigue; si la armó ella, no se pisa.
+  const pushedKey = useRef(JSON.stringify(search));
+  const searchKey = JSON.stringify(search);
+  useEffect(() => {
+    if (searchKey === pushedKey.current) return;
+    pushedKey.current = searchKey;
+    const next = fromSearch(search);
+    setPicked(next.picked);
+    setLedger(next.ledger);
+  }, [searchKey, search]);
   const date = picked ?? today;
   const day = useCashDay(date);
   // Sin rango propio, el libro sigue al día elegido.
@@ -97,6 +123,7 @@ function Caja({ search }: { search: CajaSearch }) {
       if (l.offset) q.set("pagina", String(l.offset));
       if (l.limit !== PAGE_SIZES[0]) q.set("filas", String(l.limit));
       const qs = q.toString();
+      pushedKey.current = JSON.stringify(Object.fromEntries(q));
       router.replace(qs ? `/caja?${qs}` : "/caja", { scroll: false });
     },
     [router],

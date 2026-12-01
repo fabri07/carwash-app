@@ -69,6 +69,21 @@ export function countCsvRows(text: string): number {
 }
 
 /** `Blob.text()` donde exista; `FileReader` donde no (navegadores viejos). */
+/**
+ * Con `responseType: "blob"` el cuerpo de un 4xx también llega como Blob: se lo lee y se lo deja como
+ * JSON para que `apiErrorCode` encuentre el código (si no, todo error sería "no se pudo descargar").
+ */
+async function readableBlobError(e: unknown): Promise<unknown> {
+  const data = (e as { response?: { data?: unknown } })?.response?.data;
+  if (!(data instanceof Blob)) return e;
+  try {
+    (e as { response: { data: unknown } }).response.data = JSON.parse(await readText(data));
+  } catch {
+    // cuerpo que no es JSON: se deja como está
+  }
+  return e;
+}
+
 function readText(blob: Blob): Promise<string> {
   if (typeof blob.text === "function") return blob.text();
   return new Promise((resolve, reject) => {
@@ -91,10 +106,15 @@ export interface CsvResult {
  * filas: llegar al tope exacto se trata como recorte, nunca como "completo".
  */
 export async function exportMovementsCsv(filters: MovementFilters): Promise<CsvResult> {
-  const res = await api.get<Blob>("/cash/movements/export.csv", {
-    params: params(filters),
-    responseType: "blob",
-  });
+  let res;
+  try {
+    res = await api.get<Blob>("/cash/movements/export.csv", {
+      params: params(filters),
+      responseType: "blob",
+    });
+  } catch (e) {
+    throw await readableBlobError(e);
+  }
   const header = (res.headers as Record<string, unknown> | undefined)?.["x-truncated"];
   if (header === "true") return { blob: res.data, truncated: true };
   if (header === "false") return { blob: res.data, truncated: false };

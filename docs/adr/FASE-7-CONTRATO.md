@@ -457,3 +457,18 @@ Tres hallazgos, resueltos en la ronda de arreglos:
 Riesgo anotado, sin acción: la búsqueda es un seq scan acotado por negocio (40 a 50 ms con 20.000
 clientes); si escala, `pg_trgm`. Las propinas en las estadísticas de clientes se re-prueban con 7.1 ya
 en `main` (los tests T3 de clientes cubren el resto).
+
+### 14.10 Revisión de código del PR 7.3 (frontend de caja)
+
+Resueltos: error del CSV legible aunque el cuerpo llegue como Blob; descarga del CSV compatible con
+Safari/iOS; la pantalla sigue a la URL cuando cambia por fuera (menú, atrás/adelante); `medio` inválido o
+repetido se ignora; el `CONFLICT` del cierre no miente al anular; la pista de la propina ya no es una alerta.
+
+Diferidos con motivo:
+
+- **`router.replace` en cada filtro renderiza `/caja` en el servidor** (la página es un server component
+  que lee `searchParams`). Ninguna consulta depende del servidor, pero cambiarlo a `history.replaceState`
+  toca el enrutador de Next; se mide en el checkpoint T4 con conexión lenta antes de tocarlo.
+- **Un negocio que ya hubiera registrado el slug `caja`** (o `clientes`, `agenda`, `operacion`) quedaría
+  tapado por la ruta. Con staging y producción sin negocios reales todavía no hay datos que migrar; se
+  revisa con una consulta antes del go-live (F8).

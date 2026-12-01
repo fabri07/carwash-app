@@ -94,8 +94,11 @@ export function Ledger({
       const a = document.createElement("a");
       a.href = url;
       a.download = `caja-movimientos-${state.from}-${state.to}.csv`;
+      document.body.appendChild(a);
       a.click();
-      URL.revokeObjectURL(url);
+      a.remove();
+      // Safari/iOS arranca la descarga de forma asíncrona: no se libera el blob al instante.
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
       setCsvNotice(
         truncated
           ? {

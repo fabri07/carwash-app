@@ -8,7 +8,7 @@ export function cajaErrorMessage(e: unknown): string {
     case "CLOSING_EXISTS":
       return "Ya hay un cierre de ese medio para ese día. Anulalo primero si hay que corregirlo.";
     case "CONFLICT":
-      return "Ese cierre ya se había registrado con otros importes. Recargá la pantalla.";
+      return "Alguien cambió este cierre mientras tanto. Recargá la pantalla y probá de nuevo.";
     case "NOT_FOUND":
       return "No se encontró el medio de pago o el cierre. Recargá la pantalla.";
     case "VALIDATION_ERROR":

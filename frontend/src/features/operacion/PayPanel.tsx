@@ -233,7 +233,7 @@ export function DeliverPanel({
       )}
       <TipFields methods={methods} required={false} onChange={setTip} />
       {tip === null && (
-        <p role="alert" className="text-sm text-destructive">
+        <p role="status" className="text-sm text-muted-foreground">
           Escribí el importe de la propina (mayor a cero) o quitala.
         </p>
       )}
