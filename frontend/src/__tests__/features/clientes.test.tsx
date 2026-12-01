@@ -530,7 +530,7 @@ describe("revisión de código: arreglos", () => {
       color: null,
     } as unknown as CustomerVehicle);
     const next = { ...before, color: "Rojo" };
-    expect(vehicleSchema.safeParse(next).success).toBe(true);
+    expect(() => vehicleSchema.parse(next)).not.toThrow();
     expect(toVehiclePatch(next, before)).toEqual({ color: "Rojo" });
   });
 });
