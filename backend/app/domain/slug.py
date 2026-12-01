@@ -31,6 +31,7 @@ RESERVED_SLUGS: frozenset[str] = frozenset(
         "auth",
         "cambiar-clave",
         "catalogo",
+        "clientes",
         "configuracion",
         "dashboard",
         "debug",
