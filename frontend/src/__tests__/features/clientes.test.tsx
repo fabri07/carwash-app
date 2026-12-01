@@ -522,9 +522,8 @@ describe("revisión de código: arreglos", () => {
   });
 
   it("un auto sin patente se puede corregir: el esquema admite la patente vacía", async () => {
-    const { vehicleSchema, toVehiclePatch, vehicleDefaults } = await import(
-      "@/features/clientes/schemas"
-    );
+    const { vehicleSchema, toVehiclePatch, vehicleDefaults } =
+      await import("@/features/clientes/schemas");
     const before = vehicleDefaults({
       plate: null,
       brand_model: null,
