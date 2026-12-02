@@ -35,6 +35,7 @@ from app.schemas.crm import (
     CustomerResponse,
     HistoryLineResponse,
     LinkVehicleBody,
+    NewVehicleBody,
     VehicleLookupResponse,
     VehiclePatchBody,
     VehicleResponse,
@@ -223,6 +224,31 @@ async def link_vehicle(
     return CustomerResponse.of(
         await guard_crm(
             _service(session, user).link_vehicle(id, body.vehicle_id, is_primary=body.is_primary)
+        )
+    )
+
+
+@router.post(
+    "/{id}/vehicles/new",
+    response_model=CustomerResponse,
+    status_code=status.HTTP_201_CREATED,
+    responses=IDEMPOTENT_RESPONSES,
+)
+async def add_vehicle(
+    id: uuid.UUID, body: NewVehicleBody, user: EditorUser, session: DbSession
+) -> CustomerResponse:
+    """Alta de un auto nuevo desde la ficha: lo crea y lo vincula. Una patente que ya existe es
+    409 `PLATE_TAKEN` (se busca y se vincula con `POST /{id}/vehicles`)."""
+    return CustomerResponse.of(
+        await guard_crm(
+            _service(session, user).add_vehicle(
+                id,
+                plate=body.plate,
+                vehicle_size_id=body.vehicle_size_id,
+                brand_model=body.brand_model,
+                color=body.color,
+                is_primary=body.is_primary,
+            )
         )
     )
 

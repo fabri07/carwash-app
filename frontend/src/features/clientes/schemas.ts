@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { customerPhone } from "./format";
 import type { CustomerCard, CustomerCreatePayload, CustomerPatchPayload } from "./types";
-import type { CustomerVehicle, VehiclePatchPayload } from "./types";
+import type { CustomerVehicle, NewVehiclePayload, VehiclePatchPayload } from "./types";
 
 /** Forma mínima de un email; la validación fina la hace el backend. */
 const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -65,5 +65,22 @@ export function toVehiclePatch(v: VehicleInput, before: VehicleInput): VehiclePa
   if (v.plate !== before.plate) body.plate = v.plate;
   if (v.brand_model !== before.brand_model) body.brand_model = v.brand_model || null;
   if (v.color !== before.color) body.color = v.color || null;
+  return body;
+}
+
+/** Alta de un auto nuevo en la ficha: la patente es obligatoria (sin ella no hay con qué deduplicar). */
+export const newVehicleSchema = z.object({
+  plate: z.string().trim().min(1, "Ingresá la patente").max(20, "Máximo 20 caracteres"),
+  brand_model: z.string().trim().max(40, "Máximo 40 caracteres"),
+  color: z.string().trim().max(40, "Máximo 40 caracteres"),
+});
+export type NewVehicleInput = z.infer<typeof newVehicleSchema>;
+
+export const newVehicleDefaults: NewVehicleInput = { plate: "", brand_model: "", color: "" };
+
+export function toNewVehiclePayload(v: NewVehicleInput, isPrimary: boolean): NewVehiclePayload {
+  const body: NewVehiclePayload = { plate: v.plate, is_primary: isPrimary };
+  if (v.brand_model) body.brand_model = v.brand_model;
+  if (v.color) body.color = v.color;
   return body;
 }

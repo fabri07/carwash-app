@@ -372,6 +372,37 @@ class CrmService(ServiceBase):
             await self._session.flush()
         return await self.get(customer_id)
 
+    async def add_vehicle(
+        self,
+        customer_id: uuid.UUID,
+        *,
+        plate: str,
+        vehicle_size_id: uuid.UUID | None = None,
+        brand_model: str | None = None,
+        color: str | None = None,
+        is_primary: bool = False,
+    ) -> CustomerCard:
+        """Alta de un auto nuevo desde la ficha: lo crea y lo vincula al cliente.
+
+        Una patente que ya existe **no se reutiliza en silencio** (sería quedarse con el auto de
+        otro cliente): levanta `PlateTakenError`, y la pantalla manda a buscarlo y vincularlo.
+        """
+        await self._enter()
+        await self._lock(CustomerRepository(self._session), customer_id)
+        if normalize_plate(plate) is None:
+            raise GuardFailedError("a plate is required to add a vehicle")
+        resolution = await VehicleService(
+            self._session, self._tenant_id, self._actor_user_id
+        ).resolve_by_plate(
+            plate,
+            vehicle_size_id=vehicle_size_id,
+            brand_model=(brand_model or "").strip() or None,
+            color=(color or "").strip() or None,
+        )
+        if not resolution.created:
+            raise PlateTakenError("another vehicle already has that plate")
+        return await self.link_vehicle(customer_id, resolution.vehicle.id, is_primary=is_primary)
+
     async def unlink_vehicle(self, customer_id: uuid.UUID, vehicle_id: uuid.UUID) -> None:
         """Cierra la vigencia del vínculo: el auto no se borra ni deja de existir."""
         await self._enter()

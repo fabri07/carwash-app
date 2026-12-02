@@ -379,11 +379,63 @@ describe("ficha", () => {
     expect(await screen.findByText("No encontramos a ese cliente")).toBeInTheDocument();
   });
 
+  it("agregar auto nuevo: patente obligatoria y manda solo lo cargado", async () => {
+    api.addVehicle.mockResolvedValue(card());
+    renderUi(<CustomerPageClient id="c1" />);
+    await userEvent.click(await screen.findByRole("button", { name: "Agregar auto nuevo" }));
+    const dialog = await screen.findByRole("dialog");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Agregar auto" }));
+    expect(await within(dialog).findByText("Ingresá la patente")).toBeInTheDocument();
+    expect(api.addVehicle).not.toHaveBeenCalled();
+    await userEvent.type(within(dialog).getByLabelText("Patente"), "  nu123ev ");
+    await userEvent.type(within(dialog).getByLabelText(/Color/), "Gris");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Agregar auto" }));
+    // La ficha ya tiene un auto: el nuevo no es el principal.
+    await waitFor(() =>
+      expect(api.addVehicle).toHaveBeenCalledWith("c1", {
+        plate: "nu123ev",
+        is_primary: false,
+        color: "Gris",
+      }),
+    );
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("agregar auto nuevo: el primero de un cliente sin autos queda como principal", async () => {
+    api.getCustomer.mockResolvedValue(card({ vehicles: [] }));
+    api.addVehicle.mockResolvedValue(card());
+    renderUi(<CustomerPageClient id="c1" />);
+    await userEvent.click(await screen.findByRole("button", { name: "Agregar auto nuevo" }));
+    const dialog = await screen.findByRole("dialog");
+    await userEvent.type(within(dialog).getByLabelText("Patente"), "AB123CD");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Agregar auto" }));
+    await waitFor(() =>
+      expect(api.addVehicle).toHaveBeenCalledWith("c1", { plate: "AB123CD", is_primary: true }),
+    );
+  });
+
+  it("agregar auto nuevo: una patente ya cargada manda a vincularla y no cierra", async () => {
+    api.addVehicle.mockRejectedValue(apiError(409, "PLATE_TAKEN"));
+    renderUi(<CustomerPageClient id="c1" />);
+    await userEvent.click(await screen.findByRole("button", { name: "Agregar auto nuevo" }));
+    const dialog = await screen.findByRole("dialog");
+    await userEvent.type(within(dialog).getByLabelText("Patente"), "AB123CD");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Agregar auto" }));
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent(/ya está cargada/);
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+  });
+
   it("sin CLIENTES_EDITAR no hay acciones de escritura", async () => {
     as(staff, ["CLIENTES_VER"]);
     renderUi(<CustomerPageClient id="c1" />);
     await screen.findByRole("heading", { name: "Ana Pérez" });
-    for (const name of [/Editar/, /Vincular auto/, /Corregir/, /Desvincular/]) {
+    for (const name of [
+      /Editar/,
+      /Vincular auto/,
+      /Agregar auto nuevo/,
+      /Corregir/,
+      /Desvincular/,
+    ]) {
       expect(screen.queryByRole("button", { name })).toBeNull();
     }
   });

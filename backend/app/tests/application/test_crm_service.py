@@ -360,6 +360,44 @@ async def test_vincular_es_idempotente_y_el_principal_es_uno_solo(lav):
     assert [(v.id, p) for v, p in card.vehicles] == [(dos.id, True), (uno.id, False)]
 
 
+async def test_alta_de_un_auto_nuevo_lo_crea_y_lo_vincula(lav):
+    cliente = await _cliente(lav, "Julia Soria", "11 5555-0030")
+    card = await crm(lav).add_vehicle(
+        cliente.id,
+        plate=" ab 987 yz ",
+        vehicle_size_id=lav.auto,
+        brand_model=" Fiat Cronos ",
+        color="Gris",
+        is_primary=True,
+    )
+    ((auto, principal),) = card.vehicles
+    assert principal is True
+    assert (auto.plate_normalized, auto.brand_model, auto.color) == (
+        "AB987YZ",
+        "Fiat Cronos",
+        "Gris",
+    )
+    assert auto.vehicle_size_id == lav.auto
+    otro = await crm(lav).add_vehicle(cliente.id, plate="CC 333 CC")
+    assert {v.plate_normalized for v, _ in otro.vehicles} == {"AB987YZ", "CC333CC"}
+
+
+async def test_alta_de_un_auto_exige_patente_y_no_pisa_la_de_otro(lav):
+    cliente = await _cliente(lav, "Kevin Paz", "11 5555-0031")
+    ajeno = await _auto(lav, "DD 444 DD")
+    for vacia in ("", "   "):
+        with pytest.raises(GuardFailedError):
+            await crm(lav).add_vehicle(cliente.id, plate=vacia)
+    with pytest.raises(PlateTakenError):  # existe: se busca y se vincula, no se reutiliza
+        await crm(lav).add_vehicle(cliente.id, plate="dd-444-dd")
+    assert (await crm(lav).get(cliente.id)).vehicles == []
+    with pytest.raises(NotFoundError):
+        await crm(lav).add_vehicle(cliente.id, plate="EE 555 EE", vehicle_size_id=uuid.uuid4())
+    with pytest.raises(NotFoundError):
+        await crm(lav).add_vehicle(uuid.uuid4(), plate="FF 666 FF")
+    assert ajeno.plate_normalized == "DD444DD"
+
+
 async def test_desvincular_cierra_la_vigencia_y_el_auto_sigue_existiendo(lav):
     cliente = await _cliente(lav, "Inés Lara", "11 5555-0016")
     auto = await _auto(lav, "CC 333 CC", dueno=cliente)

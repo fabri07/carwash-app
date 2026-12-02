@@ -15,6 +15,7 @@ export type VehicleCard = Schemas["VehicleResponse"];
 export type CustomerCreatePayload = Schemas["CustomerCreateBody"];
 export type CustomerPatchPayload = Schemas["CustomerPatchBody"];
 export type VehiclePatchPayload = Schemas["VehiclePatchBody"];
+export type NewVehiclePayload = Schemas["NewVehicleBody"];
 export type LinkVehiclePayload = Schemas["LinkVehicleBody"];
 export type CustomerPage = Schemas["PaginatedResponse_CustomerResponse_"];
 export type HistoryPage = Schemas["PaginatedResponse_HistoryLineResponse_"];

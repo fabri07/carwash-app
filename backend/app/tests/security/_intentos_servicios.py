@@ -377,6 +377,12 @@ INTENTOS: dict[str, Intento] = {
         lambda lv, ib, x: lv.crm.link_vehicle(ib["cliente"], x),
         "CrmService.link_vehicle",
     ),
+    "crm.add_vehicle": Intento(
+        "cliente",
+        "customers",
+        lambda lv, ib, x: lv.crm.add_vehicle(x, plate="ZZ 999 ZZ"),
+        "CrmService.add_vehicle",
+    ),
     "crm.unlink_vehicle": Intento(
         "cliente",
         "customer_vehicles",

@@ -177,6 +177,16 @@ class VehiclePatchBody(_Body):
     notes: Notes | None = None
 
 
+class NewVehicleBody(_Body):
+    """Alta de un auto nuevo en la ficha del cliente: la patente es obligatoria."""
+
+    plate: Plate = Field(min_length=1)
+    vehicle_size_id: uuid.UUID | None = None
+    brand_model: FreeText | None = None
+    color: FreeText | None = None
+    is_primary: bool = False
+
+
 class LinkVehicleBody(_Body):
     vehicle_id: uuid.UUID
     is_primary: bool = False
