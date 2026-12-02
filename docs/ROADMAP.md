@@ -502,7 +502,7 @@ ocurre desde la Fase 6, así que la materia prima para automatizarlo en v2 se ac
 **Checkpoint:** cargás una semana real de gastos y un pago a un empleado, y el resultado operativo coincide
 con tu cálculo a mano.
 
-> **Estado (2026-12-02):** contrato escrito (`docs/adr/FASE-7B-CONTRATO.md`), pendiente de que el dueño lo revise; construcción en 2 PR (7B.1 backend, 7B.2 frontend).
+> **Estado (2026-12-02):** contrato escrito y enmendado por consistencia con F2-F7 (`docs/adr/FASE-7B-CONTRATO.md` §13); decisiones D7B-1..9 confirmadas por el dueño; construcción en 2 PR (7B.1 backend con la migración 0015, 7B.2 frontend).
 
 ---
 
