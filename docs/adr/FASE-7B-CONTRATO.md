@@ -45,7 +45,7 @@ Por defecto; el dueño las puede cambiar antes de T2.
 
 ---
 
-## 1. Base de datos (migración `0014_costos_f7b`)
+## 1. Base de datos (migración `0015_costos_f7b`)
 
 1. `cash_movement_kind` suma `GASTO`, `RETIRO`, `PAGO_EMPLEADO`. `ALTER TYPE … ADD VALUE` no se usa en la
    misma transacción: la migración no inserta movimientos.
@@ -63,7 +63,7 @@ Por defecto; el dueño las puede cambiar antes de T2.
 3. `cash_movements` suma tres columnas nulas (`expense_id`, `withdrawal_id`, `employee_payment_id`, FK
    compuestas, `unique_alive` cada una) y un `CHECK` de que **exactamente una** de ellas o `payment_id` está
    cargada cuando `kind` es de egreso. Así cada movimiento sabe de qué nace y no hay huérfanos.
-4. `test_migracion_0014_pg.py`. La subida es idempotente; la bajada **corta** si hay egresos vivos (no se
+4. `test_migracion_0015_pg.py`. La subida es idempotente; la bajada **corta** si hay egresos vivos (no se
    pierde plata en silencio). Sin relleno: no necesita `NO FORCE`.
 
 ---
@@ -161,7 +161,7 @@ La respuesta trae cada componente por separado, para que la pantalla muestre la 
 
 | PR | Alcance | Dueño de |
 |---|---|---|
-| **7B.1** backend | migración `0014`, modelos, repos, servicios, rutas, `GET /cash/result`, bolsa de propinas con reparto, CSV, tests de aceptación | `backend/` |
+| **7B.1** backend | migración `0015`, modelos, repos, servicios, rutas, `GET /cash/result`, bolsa de propinas con reparto, CSV, tests de aceptación | `backend/` |
 | **7B.2** frontend | `/gastos`, `/empleados`, `/resumen`, cola offline del alta de gasto, tipos regenerados | `frontend/` |
 
 Los PR salen en orden (7B.2 necesita el `openapi.json` de 7B.1). `make openapi-check` y `make test-pg`
@@ -202,7 +202,7 @@ PII: va en el scrubbing y no se imprime en los CSV de resumen (solo en el de pag
 | A7 | Un `STAFF` sin `GASTOS_REGISTRAR` recibe 404 en gastos; sin ser dueño, 404 en retiros, empleados y pagos. |
 | A8 | Un negocio no ve los gastos, retiros ni empleados de otro (RLS y tests de aislamiento). |
 | A9 | Todo importe es entero en centavos en la base, la API y los CSV (R7). |
-| A10 | La migración `0014` sube, baja (cortando si hay egresos) y vuelve a subir. |
+| A10 | La migración `0015` sube, baja (cortando si hay egresos) y vuelve a subir. |
 
 ---
 
