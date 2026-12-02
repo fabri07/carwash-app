@@ -21,6 +21,17 @@ const EVENT_LABELS: Record<JobEvent["event_type"], string> = {
 };
 
 /**
+ * Un cobro y una propina comparten `PAYMENT_RECORDED`: los distingue `metadata.kind` (lo escribe el
+ * servicio al registrarlos). Sin ese dato se cae al texto genérico.
+ */
+export function eventLabel(e: JobEvent): string {
+  if (e.event_type === "PAYMENT_RECORDED" && e.metadata?.kind === "PROPINA") {
+    return "Propina registrada";
+  }
+  return EVENT_LABELS[e.event_type];
+}
+
+/**
  * Línea de tiempo del job (`GET /jobs/{id}/events`, paginada: ADR-0006). La hora es la del toque
  * (`occurred_at`); los eventos de una carga retrospectiva llevan la marca "carga manual".
  */
@@ -46,7 +57,7 @@ export function JobTimeline({ jobId, timeZone }: { jobId: string; timeZone: stri
               {formatStamp(e.occurred_at, timeZone)}
             </span>
             <span>
-              {EVENT_LABELS[e.event_type]}
+              {eventLabel(e)}
               {e.metadata?.manual_entry === true && (
                 <span className="ml-2 text-xs text-muted-foreground">(carga manual)</span>
               )}
