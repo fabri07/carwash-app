@@ -482,9 +482,11 @@ checkpoint T4 (§12).
   historial. Lo construido usa **`limit` y `offset`** (así lo generan `openapi.json` y los tipos del
   frontend). Vale lo construido; el contrato queda corregido acá.
 - **Vehículos:** la ficha del cliente vincula un auto que **ya existe** (`POST /customers/{id}/vehicles`
-  con `vehicle_id`, buscándolo por patente en `GET /vehicles/lookup`). Un auto nuevo nace al registrar un
-  turno o un ingreso con su patente. No hay alta de un auto suelto desde la ficha: decisión del dueño
-  pendiente (ver el seguimiento en el ROADMAP si se acepta).
+  con `vehicle_id`, buscándolo por patente en `GET /vehicles/lookup`) y, desde el PR 7.5, también **da de
+  alta uno nuevo** (`POST /customers/{id}/vehicles/new`: patente obligatoria; tamaño, marca y modelo y
+  color opcionales; lo crea y lo vincula en el mismo paso). Una patente que ya existe es 409
+  `PLATE_TAKEN`: no se reutiliza en silencio (sería quedarse con el auto de otro cliente) y la pantalla
+  manda a buscarlo y vincularlo. Pide `CLIENTES_EDITAR`.
 - **Umbral del test de volumen** (`test_t3_caja_volumen_pg.py`): 15 s para el resumen del día y para el
   CSV; el runner de CI es unas dos veces más lento que un portátil.
 - **Intermitencia vista una vez en CI:** `test_una_patente_larga_es_422_y_una_vacia_no_crea_vehiculo`

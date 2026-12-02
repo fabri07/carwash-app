@@ -21,7 +21,7 @@ import { Guard } from "@/features/operacion/Guard";
 import { JOB_STATUS } from "@/features/operacion/status";
 import { useSettings } from "@/features/configuracion/queries";
 import { useCan } from "@/hooks/usePermission";
-import { FormSubmitError, genericMessage } from "@/lib/errors";
+import { apiErrorCode, FormSubmitError, genericMessage } from "@/lib/errors";
 import { formatARS } from "@/lib/money";
 import { BUSINESS_TIME_ZONE } from "@/lib/period";
 import { cn } from "@/lib/utils";
@@ -30,9 +30,16 @@ import { customerError, customerPhone, formatDate, formatPlate, vehicleLabel } f
 import { LinkVehicleDialog } from "./LinkVehicleDialog";
 import { Pager } from "./Pager";
 import { clientesKeys, useCustomer, useCustomerHistory } from "./queries";
-import { customerDefaults, toPatchPayload, type CustomerInput } from "./schemas";
-import { linkVehicle, unlinkVehicle, updateCustomer, updateVehicle } from "./service";
+import {
+  customerDefaults,
+  toNewVehiclePayload,
+  toPatchPayload,
+  type CustomerInput,
+  type NewVehicleInput,
+} from "./schemas";
+import { addVehicle, linkVehicle, unlinkVehicle, updateCustomer, updateVehicle } from "./service";
 import type { CustomerCard, CustomerVehicle, HistoryLine, VehiclePatchPayload } from "./types";
+import { NewVehicleForm } from "./NewVehicleForm";
 import { VehicleForm } from "./VehicleForm";
 
 const HISTORY_PAGE = 10;
@@ -41,6 +48,7 @@ type Dialogs =
   | { kind: "edit" }
   | { kind: "vehicle"; vehicle: CustomerVehicle }
   | { kind: "link" }
+  | { kind: "new" }
   | { kind: "unlink"; vehicle: CustomerVehicle }
   | null;
 
@@ -195,6 +203,26 @@ function Ficha({ id }: { id: string }) {
     }
   }
 
+  async function onNewVehicle(values: NewVehicleInput) {
+    try {
+      await addVehicle(
+        id,
+        toNewVehiclePayload(values, (customer.data?.vehicles.length ?? 0) === 0),
+      );
+      await refresh();
+      close();
+    } catch (e) {
+      if (apiErrorCode(e) === "PLATE_TAKEN") {
+        throw new FormSubmitError({
+          field: "plate",
+          message:
+            "Esa patente ya está cargada. Cerrá esta ventana y usá «Vincular auto» para buscarla.",
+        });
+      }
+      throw new FormSubmitError(customerError(e));
+    }
+  }
+
   async function onLink(vehicleId: string, isPrimary: boolean) {
     try {
       await linkVehicle(id, vehicleId, isPrimary);
@@ -285,10 +313,16 @@ function Ficha({ id }: { id: string }) {
             Autos
           </h2>
           {canEdit && (
-            <Button type="button" variant="outline" onClick={() => setDialog({ kind: "link" })}>
-              <Plus aria-hidden="true" />
-              Vincular auto
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              <Button type="button" variant="outline" onClick={() => setDialog({ kind: "link" })}>
+                <Plus aria-hidden="true" />
+                Vincular auto
+              </Button>
+              <Button type="button" onClick={() => setDialog({ kind: "new" })}>
+                <Car aria-hidden="true" />
+                Agregar auto nuevo
+              </Button>
+            </div>
           )}
         </div>
         {notice && (
@@ -392,6 +426,19 @@ function Ficha({ id }: { id: string }) {
               onCancel={close}
             />
           )}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={dialog?.kind === "new"} onOpenChange={(open) => !open && close()}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Agregar auto nuevo</DialogTitle>
+            <DialogDescription>
+              Crea el auto y lo deja vinculado a {c.name}. Para uno que ya existe, usá «Vincular
+              auto».
+            </DialogDescription>
+          </DialogHeader>
+          {dialog?.kind === "new" && <NewVehicleForm onSubmit={onNewVehicle} onCancel={close} />}
         </DialogContent>
       </Dialog>
 

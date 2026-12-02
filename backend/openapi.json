@@ -3507,6 +3507,63 @@
         "title": "MovementResponse",
         "type": "object"
       },
+      "NewVehicleBody": {
+        "description": "Alta de un auto nuevo en la ficha del cliente: la patente es obligatoria.",
+        "properties": {
+          "brand_model": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Brand Model"
+          },
+          "color": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Color"
+          },
+          "is_primary": {
+            "default": false,
+            "title": "Is Primary",
+            "type": "boolean"
+          },
+          "plate": {
+            "maxLength": 20,
+            "minLength": 1,
+            "title": "Plate",
+            "type": "string"
+          },
+          "vehicle_size_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vehicle Size Id"
+          }
+        },
+        "required": [
+          "plate"
+        ],
+        "title": "NewVehicleBody",
+        "type": "object"
+      },
       "OccurredBody": {
         "description": "Toda acción del job: la hora del toque, del dispositivo.\n\nUn reloj del celular adelantado (más de `FUTURE_SKEW` por delante del servidor) no se rechaza:\nun 422 perdería el toque en la cola offline. Se **acota a la hora del servidor**, así no\nenvenena la línea de tiempo ni mueve un ingreso a la agenda de otro día (§12.11).",
         "properties": {
@@ -13279,6 +13336,100 @@
           }
         },
         "summary": "Link Vehicle",
+        "tags": [
+          "Clientes"
+        ]
+      }
+    },
+    "/v1/customers/{id}/vehicles/new": {
+      "post": {
+        "description": "Alta de un auto nuevo desde la ficha: lo crea y lo vincula. Una patente que ya existe es\n409 `PLATE_TAKEN` (se busca y se vincula con `POST /{id}/vehicles`).",
+        "operationId": "add_vehicle_v1_customers__id__vehicles_new_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewVehicleBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Vehicle",
         "tags": [
           "Clientes"
         ]

@@ -5,6 +5,7 @@ import type {
   CustomerPage,
   CustomerPatchPayload,
   HistoryPage,
+  NewVehiclePayload,
   VehicleCard,
   VehicleLookup,
   VehiclePatchPayload,
@@ -70,6 +71,14 @@ export async function linkVehicle(
       is_primary: isPrimary,
     })
   ).data;
+}
+
+/** Alta de un auto nuevo desde la ficha: lo crea y lo vincula (409 `PLATE_TAKEN` si ya existe). */
+export async function addVehicle(
+  customerId: string,
+  body: NewVehiclePayload,
+): Promise<CustomerCard> {
+  return (await api.post<CustomerCard>(`/customers/${customerId}/vehicles/new`, body)).data;
 }
 
 export async function unlinkVehicle(customerId: string, vehicleId: string): Promise<void> {

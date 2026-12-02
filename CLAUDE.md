@@ -33,7 +33,7 @@ checkpoint en staging hecho el 2026-11-30 (lavado completo en modo avión y carg
 **Fase 7 construida y mergeada** (contrato: `docs/adr/FASE-7-CONTRATO.md`): caja con propinas, "cobrar y
 entregar", resumen del día, libro, bolsa de propinas, deudas y cierres opcionales (7.1, migración 0012);
 clientes y vehículos con búsqueda, ficha, historial y correcciones (7.2); pantallas de caja (7.3) y de
-clientes (7.4). T3 y `/code-review` resueltos; `make test-pg` completo en verde (994). Falta el
+clientes (7.4); alta de un auto nuevo desde la ficha (7.5). T3 y `/code-review` resueltos; `make test-pg` completo en verde (994). Falta el
 checkpoint manual (T4): un día completo con la caja cuadrada contra la suma a mano, un cierre de efectivo
 y la búsqueda de clientes.
 

@@ -269,6 +269,35 @@ async def test_vincular_y_desvincular_un_auto(client, cookies_a, lav):
     assert ajeno.status_code == 404
 
 
+async def test_alta_de_un_auto_nuevo_desde_la_ficha(client, cookies_a, lav):
+    cliente = await _cliente(lav, "Julia Soria", "11 5555-0020")
+    ajeno = await _auto(lav, "DD 444 DD")
+    ok = await client.post(
+        f"/v1/customers/{cliente.id}/vehicles/new",
+        json={"plate": "ab 987 yz", "brand_model": "Fiat Cronos", "is_primary": True},
+        cookies=cookies_a,
+    )
+    assert ok.status_code == 201, ok.text
+    (auto,) = ok.json()["vehicles"]
+    assert auto["plate"] == "ab 987 yz" and auto["is_primary"] is True
+    assert auto["brand_model"] == "Fiat Cronos"
+    repetida = await client.post(
+        f"/v1/customers/{cliente.id}/vehicles/new", json={"plate": "DD444DD"}, cookies=cookies_a
+    )
+    assert repetida.status_code == 409 and _codigo(repetida) == "PLATE_TAKEN"
+    for cuerpo in ({}, {"plate": ""}, {"plate": "A" * 21}, {"plate": "A" * 11}):
+        r = await client.post(
+            f"/v1/customers/{cliente.id}/vehicles/new", json=cuerpo, cookies=cookies_a
+        )
+        assert r.status_code == 422, cuerpo
+    inexistente = await client.post(
+        f"/v1/customers/{uuid.uuid4()}/vehicles/new", json={"plate": "EE 555 EE"}, cookies=cookies_a
+    )
+    assert inexistente.status_code == 404
+    ficha = (await client.get(f"/v1/customers/{cliente.id}", cookies=cookies_a)).json()
+    assert len(ficha["vehicles"]) == 1 and ajeno.plate_normalized == "DD444DD"
+
+
 # ── CSV ──────────────────────────────────────────────────────────────────────
 
 
@@ -317,6 +346,7 @@ async def test_cada_ruta_de_clientes_exige_su_permiso(client, db_session, tenant
         ("patch", f"/v1/customers/{cliente.id}", {"name": "Otro"}),
         ("patch", f"/v1/vehicles/{auto.id}", {"color": "Rojo"}),
         ("post", f"/v1/customers/{cliente.id}/vehicles", {"vehicle_id": str(auto.id)}),
+        ("post", f"/v1/customers/{cliente.id}/vehicles/new", {"plate": "NU 123 EV"}),
     ]
     for metodo, ruta, cuerpo in escrituras:
         assert (await getattr(client, metodo)(ruta, json=cuerpo, cookies=lector)).status_code == 403

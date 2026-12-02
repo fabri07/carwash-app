@@ -219,7 +219,8 @@ async def test_retro_manual_entry_solo_en_los_eventos_de_la_carga(client, cookie
 
 async def test_retro_en_vivo_no_se_confunde_con_retro_en_la_agenda(client, cookies_a, lav):
     j = await job_en(client, cookies_a, lav, "PRESENTE")
-    hoy = datetime.now(CORDOBA).date()
+    # `job_en` lo ingresa hace 2 h: en la primera hora del día local cae en el día anterior.
+    hoy = (datetime.now(UTC) - timedelta(hours=2)).astimezone(CORDOBA).date()
     entradas = (await _dia(client, cookies_a, hoy))["entries"]
     assert [e["entry_mode"] for e in entradas if e["job_id"] == j["id"]] == ["EN_VIVO"]
 
@@ -580,7 +581,9 @@ async def test_agenda_job_y_turno_no_se_duplican_y_el_dia_es_el_del_turno(client
 async def test_agenda_estados_de_turno_y_job_cancelado_por_demora_una_sola_vez(
     client, cookies_a, lav
 ):
-    d = datetime.now(CORDOBA).date()
+    # Ayer: el turno de las 8 y el de las 9 ya pasaron a cualquier hora del día (con "hoy", de
+    # madrugada todavía no empezaron y la inasistencia / la demora se rechazan).
+    d = (datetime.now(CORDOBA) - timedelta(days=1)).date()
     ahora = datetime.now(UTC)
     t_no = await lav.turno(inicio=local(d, 8).astimezone(UTC), ahora=ahora - timedelta(days=3))
     await lav.turnos.mark_no_show(t_no.id, now=ahora)
