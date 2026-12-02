@@ -30,7 +30,12 @@ configuración de agenda (5.1), turnero público (5.2) y bandeja del dueño (5.3
 hecho el 2026-11-16. **Fase 6 completa** (contrato: `docs/adr/FASE-6-CONTRATO.md`): API de agenda y
 operación del job (6.1), cola offline endurecida (6.3) y pantallas de agenda y operación (6.2);
 checkpoint en staging hecho el 2026-11-30 (lavado completo en modo avión y carga retrospectiva, ambos OK).
-Sigue F7 (caja y CRM), que arranca con su contrato.
+**Fase 7 construida y mergeada** (contrato: `docs/adr/FASE-7-CONTRATO.md`): caja con propinas, "cobrar y
+entregar", resumen del día, libro, bolsa de propinas, deudas y cierres opcionales (7.1, migración 0012);
+clientes y vehículos con búsqueda, ficha, historial y correcciones (7.2); pantallas de caja (7.3) y de
+clientes (7.4). T3 y `/code-review` resueltos; `make test-pg` completo en verde (994). Falta el
+checkpoint manual (T4): un día completo con la caja cuadrada contra la suma a mano, un cierre de efectivo
+y la búsqueda de clientes.
 
 El **relevamiento de la planilla del 2026-11-10** sumó al MVP fidelidad y avisos por WhatsApp (F7C nueva),
 propinas (F7), reglas horarias por servicio, bloqueos y lista de espera (F5) y carga retrospectiva (F6).
