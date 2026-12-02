@@ -1,7 +1,8 @@
 """Patentes — FASE-3-CONTRATO §1.2 y §3, R-C-008/009.
 
 La patente es el PII fuerte de este dominio (ver `_PATENTE_VALUE_RE` en el scrubbing).
-`vehicles.plate` guarda lo que se tipeó; `plate_normalized` es la clave de búsqueda
+`vehicles.plate` guarda la patente canónica (= `plate_normalized`, migración 0014);
+`plate_normalized` es la clave de búsqueda
 (`CHECK (plate_normalized ~ '^[A-Z0-9]{1,10}$')`), y NULL cuando no hay patente.
 """
 
