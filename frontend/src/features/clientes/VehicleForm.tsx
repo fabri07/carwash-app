@@ -33,7 +33,7 @@ export function VehicleForm({ vehicle, onSubmit, onCancel }: VehicleFormProps) {
           name="plate"
           label="Patente"
           placeholder="AB123CD"
-          hint="Sin espacios ni guiones. Se guarda en mayúsculas."
+          hint="Sin espacios ni guiones. Se guarda en mayúsculas y sin separadores."
         />
         <TextField control={form.control} name="brand_model" label="Marca y modelo" />
         <TextField control={form.control} name="color" label="Color" />
