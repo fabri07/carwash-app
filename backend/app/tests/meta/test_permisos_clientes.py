@@ -19,6 +19,7 @@ ESPERADO = {
     ("POST", "/v1/customers"): P.CLIENTES_EDITAR,
     ("PATCH", "/v1/customers/{id}"): P.CLIENTES_EDITAR,
     ("POST", "/v1/customers/{id}/vehicles"): P.CLIENTES_EDITAR,
+    ("POST", "/v1/customers/{id}/vehicles/new"): P.CLIENTES_EDITAR,
     ("DELETE", "/v1/customers/{id}/vehicles/{vehicle_id}"): P.CLIENTES_EDITAR,
     ("PATCH", "/v1/vehicles/{id}"): P.CLIENTES_EDITAR,
     ("GET", "/v1/customers/export.csv"): P.REPORTES_VER,
