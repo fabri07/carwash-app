@@ -56,7 +56,7 @@ async def test_subir_pasa_las_patentes_a_mayusculas_y_es_idempotente(
             forzada = await conn.scalar(
                 text("SELECT relforcerowsecurity FROM pg_class WHERE relname = 'vehicles'")
             )
-        assert filas[minuscula] == "QA 001 TT|QA001TT"
+        assert filas[minuscula] == "QA001TT|QA001TT"  # al subir a head, la 0014 la deja canónica
         assert filas[mayuscula] == "ZZ005ZZ|ZZ005ZZ"
         assert forzada is True
     finally:
