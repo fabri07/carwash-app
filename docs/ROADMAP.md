@@ -460,6 +460,8 @@ Fuera de la entrega por completo: comisiones automáticas, liquidaciones y analy
 **Checkpoint:** cargás un día completo de lavados, uno con propina por transferencia y el servicio en
 efectivo, y el total de caja, lo facturado y la bolsa de propinas coinciden con la suma manual.
 
+> **Estado (2026-12-02):** construida y mergeada (7.1 a 7.4, PRs #37 a #40). Falta este checkpoint en staging.
+
 ---
 
 ## Fase 7B — Costos mínimos: gastos, retiros y empleados

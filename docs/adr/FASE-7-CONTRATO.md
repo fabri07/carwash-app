@@ -384,6 +384,21 @@ saldo, o sea retirado debiendo o cobrado con un cobro anulado) y cada renglón d
 
 ---
 
+### 14.10 Revisión de código del PR 7.3 (frontend de caja)
+
+Resueltos: error del CSV legible aunque el cuerpo llegue como Blob; descarga del CSV compatible con
+Safari/iOS; la pantalla sigue a la URL cuando cambia por fuera (menú, atrás/adelante); `medio` inválido o
+repetido se ignora; el `CONFLICT` del cierre no miente al anular; la pista de la propina ya no es una alerta.
+
+Diferidos con motivo:
+
+- **`router.replace` en cada filtro renderiza `/caja` en el servidor** (la página es un server component
+  que lee `searchParams`). Ninguna consulta depende del servidor, pero cambiarlo a `history.replaceState`
+  toca el enrutador de Next; se mide en el checkpoint T4 con conexión lenta antes de tocarlo.
+- **Un negocio que ya hubiera registrado el slug `caja`** (o `clientes`, `agenda`, `operacion`) quedaría
+  tapado por la ruta. Con staging y producción sin negocios reales todavía no hay datos que migrar; se
+  revisa con una consulta antes del go-live (F8).
+
 ## 15. Adenda del PR 7.2 (backend de clientes y vehículos) — decisiones al construir
 
 Lo que el contrato dejó abierto o contradecía el código, resuelto con lo conservador. Nada de esto
@@ -458,17 +473,19 @@ Riesgo anotado, sin acción: la búsqueda es un seq scan acotado por negocio (40
 clientes); si escala, `pg_trgm`. Las propinas en las estadísticas de clientes se re-prueban con 7.1 ya
 en `main` (los tests T3 de clientes cubren el resto).
 
-### 14.10 Revisión de código del PR 7.3 (frontend de caja)
+## 16. Cierre de la fase (2026-12-02)
 
-Resueltos: error del CSV legible aunque el cuerpo llegue como Blob; descarga del CSV compatible con
-Safari/iOS; la pantalla sigue a la URL cuando cambia por fuera (menú, atrás/adelante); `medio` inválido o
-repetido se ignora; el `CONFLICT` del cierre no miente al anular; la pista de la propina ya no es una alerta.
+Estado: 7.1 a 7.4 mergeados (#37 a #40); `make test-pg` completo sobre `main`: 994 verdes. Falta el
+checkpoint T4 (§12).
 
-Diferidos con motivo:
-
-- **`router.replace` en cada filtro renderiza `/caja` en el servidor** (la página es un server component
-  que lee `searchParams`). Ninguna consulta depende del servidor, pero cambiarlo a `history.replaceState`
-  toca el enrutador de Next; se mide en el checkpoint T4 con conexión lenta antes de tocarlo.
-- **Un negocio que ya hubiera registrado el slug `caja`** (o `clientes`, `agenda`, `operacion`) quedaría
-  tapado por la ruta. Con staging y producción sin negocios reales todavía no hay datos que migrar; se
-  revisa con una consulta antes del go-live (F8).
+- **Paginación:** el contrato (§5, §6) dice `page=` en el libro, las deudas, la búsqueda de clientes y el
+  historial. Lo construido usa **`limit` y `offset`** (así lo generan `openapi.json` y los tipos del
+  frontend). Vale lo construido; el contrato queda corregido acá.
+- **Vehículos:** la ficha del cliente vincula un auto que **ya existe** (`POST /customers/{id}/vehicles`
+  con `vehicle_id`, buscándolo por patente en `GET /vehicles/lookup`). Un auto nuevo nace al registrar un
+  turno o un ingreso con su patente. No hay alta de un auto suelto desde la ficha: decisión del dueño
+  pendiente (ver el seguimiento en el ROADMAP si se acepta).
+- **Umbral del test de volumen** (`test_t3_caja_volumen_pg.py`): 15 s para el resumen del día y para el
+  CSV; el runner de CI es unas dos veces más lento que un portátil.
+- **Intermitencia vista una vez en CI:** `test_una_patente_larga_es_422_y_una_vacia_no_crea_vehiculo`
+  devolvió 500 y pasó al reintentar sin cambios; si reaparece, se investiga.
