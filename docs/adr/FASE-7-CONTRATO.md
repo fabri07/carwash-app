@@ -475,8 +475,11 @@ en `main` (los tests T3 de clientes cubren el resto).
 
 ## 16. Cierre de la fase (2026-12-02)
 
-Estado: 7.1 a 7.4 mergeados (#37 a #40); `make test-pg` completo sobre `main`: 994 verdes. Falta el
-checkpoint T4 (§12).
+Estado: 7.1 a 7.5 mergeados (#37 a #42), más #43 (patente en mayúsculas, migración 0013, hallazgo del T4) y
+#45 (la línea de tiempo distingue «Propina registrada» de «Cobro registrado»); `make test-pg` completo: 994
+verdes. **Checkpoint T4 en staging el 2026-12-02:** un turno cobrado con propina cuadra con el libro, cierre de
+efectivo con faltante y su anulación, y búsqueda de clientes por patente y teléfono, todo OK. **Quedan sin
+probar «Principal» y «Corregir» de la ficha del cliente**; la fase se da por cerrada cuando esas dos pasen.
 
 - **Paginación:** el contrato (§5, §6) dice `page=` en el libro, las deudas, la búsqueda de clientes y el
   historial. Lo construido usa **`limit` y `offset`** (así lo generan `openapi.json` y los tipos del
