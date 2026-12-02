@@ -332,7 +332,7 @@ class CrmService(ServiceBase):
                 raise PlateTakenError("another vehicle already has that plate")
         if normalized is None:
             return None, None, None
-        return (plate_raw or "").strip(), normalized, classify_plate(normalized)
+        return (plate_raw or "").strip().upper(), normalized, classify_plate(normalized)
 
     async def _checked_catalog(self, vehicle: Vehicle, changes: dict[str, Any]) -> dict[str, Any]:
         """Marca, modelo y color del catálogo del negocio (los que existen y son de este negocio);

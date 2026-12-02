@@ -145,7 +145,7 @@ class VehicleService(ServiceBase):
                 )
         vehicle = Vehicle(
             tenant_id=self._tenant_id,
-            plate=(plate_raw or "").strip() if normalized is not None else None,
+            plate=(plate_raw or "").strip().upper() if normalized is not None else None,
             plate_normalized=normalized,
             plate_format=plate_format,
             vehicle_size_id=vehicle_size_id,

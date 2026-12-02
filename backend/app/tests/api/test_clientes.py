@@ -224,7 +224,7 @@ async def test_corregir_la_patente_y_el_conflicto(client, cookies_a, lav):
         f"/v1/vehicles/{uno.id}", json={"plate": "pq 111 rt", "color": "Gris"}, cookies=cookies_a
     )
     assert ok.status_code == 200, ok.text
-    assert ok.json()["id"] == str(uno.id) and ok.json()["plate"] == "pq 111 rt"
+    assert ok.json()["id"] == str(uno.id) and ok.json()["plate"] == "PQ 111 RT"
     assert ok.json()["color"] == "Gris" and ok.json()["plate_format"] == "MERCOSUR"
     choque = await client.patch(
         f"/v1/vehicles/{dos.id}", json={"plate": "PQ111RT"}, cookies=cookies_a
@@ -279,7 +279,7 @@ async def test_alta_de_un_auto_nuevo_desde_la_ficha(client, cookies_a, lav):
     )
     assert ok.status_code == 201, ok.text
     (auto,) = ok.json()["vehicles"]
-    assert auto["plate"] == "ab 987 yz" and auto["is_primary"] is True
+    assert auto["plate"] == "AB 987 YZ" and auto["is_primary"] is True
     assert auto["brand_model"] == "Fiat Cronos"
     repetida = await client.post(
         f"/v1/customers/{cliente.id}/vehicles/new", json={"plate": "DD444DD"}, cookies=cookies_a

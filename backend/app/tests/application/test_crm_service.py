@@ -316,7 +316,7 @@ async def test_corregir_la_patente_no_cambia_el_id_y_una_repetida_es_plate_taken
     uno = await _auto(lav, "PQ 111 RS")
     dos = await _auto(lav, "TU 222 VW")
     corregido = await crm(lav).update_vehicle(uno.id, {"plate": "pq 111 rt"})
-    assert corregido.id == uno.id and corregido.plate == "pq 111 rt"
+    assert corregido.id == uno.id and corregido.plate == "PQ 111 RT"
     assert corregido.plate_normalized == "PQ111RT"
     with pytest.raises(PlateTakenError):
         await crm(lav).update_vehicle(dos.id, {"plate": "PQ-111-RT"})
