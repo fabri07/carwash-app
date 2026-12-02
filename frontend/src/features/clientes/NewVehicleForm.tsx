@@ -28,7 +28,7 @@ export function NewVehicleForm({ onSubmit, onCancel }: NewVehicleFormProps) {
           name="plate"
           label="Patente"
           placeholder="AB123CD"
-          hint="Se guarda en mayúsculas. Si ya está cargada, buscala con «Vincular auto»."
+          hint="Se guarda en mayúsculas y sin separadores. Si ya está cargada, buscala con «Vincular auto»."
         />
         <TextField control={form.control} name="brand_model" label="Marca y modelo (opcional)" />
         <TextField control={form.control} name="color" label="Color (opcional)" />

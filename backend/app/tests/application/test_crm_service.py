@@ -139,7 +139,7 @@ async def test_la_ficha_deriva_lavados_facturado_ultima_visita_y_deuda(lav):
     assert card.stats.invoiced_cents == 2 * PRECIO_FIJO
     assert card.stats.debt_cents == PRECIO_FIJO - 500_000
     assert card.stats.last_visit_at is not None
-    assert [(v.plate, primario) for v, primario in card.vehicles] == [("CD 456 EF", False)]
+    assert [(v.plate, primario) for v, primario in card.vehicles] == [("CD456EF", False)]
 
 
 async def test_un_cliente_sin_trabajos_devuelve_ceros_y_nulo_no_un_error(lav):
@@ -316,7 +316,7 @@ async def test_corregir_la_patente_no_cambia_el_id_y_una_repetida_es_plate_taken
     uno = await _auto(lav, "PQ 111 RS")
     dos = await _auto(lav, "TU 222 VW")
     corregido = await crm(lav).update_vehicle(uno.id, {"plate": "pq 111 rt"})
-    assert corregido.id == uno.id and corregido.plate == "PQ 111 RT"
+    assert corregido.id == uno.id and corregido.plate == "PQ111RT"
     assert corregido.plate_normalized == "PQ111RT"
     with pytest.raises(PlateTakenError):
         await crm(lav).update_vehicle(dos.id, {"plate": "PQ-111-RT"})

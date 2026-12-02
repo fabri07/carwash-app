@@ -175,7 +175,7 @@ async def test_la_misma_patente_con_otro_formato_es_el_mismo_auto(lav):
 async def test_patente_nueva_vieja_y_rara(lav):
     vieja = await lav.vehiculos.resolve_by_plate("abc 123", brand_model="Sedán", color="Gris")
     assert vieja.created and vieja.plate_format == PlateFormat.AR_1994
-    assert vieja.vehicle.plate == "ABC 123"  # se guarda en mayúsculas
+    assert vieja.vehicle.plate == "ABC123"  # canónica: mayúsculas y sin separadores
     rara = await lav.vehiculos.resolve_by_plate("X1")
     assert rara.plate_format == PlateFormat.OTRO  # se acepta con advertencia
     with pytest.raises(InvalidPlateError):

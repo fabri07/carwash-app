@@ -82,7 +82,7 @@ async def test_buscar_por_patente_y_telefono_devuelve_la_ficha_con_sus_estadisti
         assert cuerpo["total"] == 1 and cuerpo["has_more"] is False, texto
         ficha = cuerpo["items"][0]
         assert ficha["name"] == "Marta Ríos" and ficha["phone_e164"] == "+5491155550001"
-        assert [v["plate"] for v in ficha["vehicles"]] == ["AB 123 CD"]
+        assert [v["plate"] for v in ficha["vehicles"]] == ["AB123CD"]
         assert ficha["stats"]["washes"] == 1 and ficha["stats"]["invoiced_cents"] == PRECIO_FIJO
         assert ficha["stats"]["debt_cents"] == 0 and ficha["stats"]["last_visit_at"] is not None
 
@@ -224,7 +224,7 @@ async def test_corregir_la_patente_y_el_conflicto(client, cookies_a, lav):
         f"/v1/vehicles/{uno.id}", json={"plate": "pq 111 rt", "color": "Gris"}, cookies=cookies_a
     )
     assert ok.status_code == 200, ok.text
-    assert ok.json()["id"] == str(uno.id) and ok.json()["plate"] == "PQ 111 RT"
+    assert ok.json()["id"] == str(uno.id) and ok.json()["plate"] == "PQ111RT"
     assert ok.json()["color"] == "Gris" and ok.json()["plate_format"] == "MERCOSUR"
     choque = await client.patch(
         f"/v1/vehicles/{dos.id}", json={"plate": "PQ111RT"}, cookies=cookies_a
@@ -252,11 +252,11 @@ async def test_vincular_y_desvincular_un_auto(client, cookies_a, lav):
     r = await client.post(
         f"/v1/customers/{cliente.id}/vehicles", json={"vehicle_id": str(dos.id)}, cookies=cookies_a
     )
-    assert [v["plate"] for v in r.json()["vehicles"]] == ["AA 111 AA", "BB 222 BB"]
+    assert [v["plate"] for v in r.json()["vehicles"]] == ["AA111AA", "BB222BB"]
     baja = await client.delete(f"/v1/customers/{cliente.id}/vehicles/{uno.id}", cookies=cookies_a)
     assert baja.status_code == 204 and baja.content == b""
     ficha = (await client.get(f"/v1/customers/{cliente.id}", cookies=cookies_a)).json()
-    assert [v["plate"] for v in ficha["vehicles"]] == ["BB 222 BB"]
+    assert [v["plate"] for v in ficha["vehicles"]] == ["BB222BB"]
     otra_vez = await client.delete(
         f"/v1/customers/{cliente.id}/vehicles/{uno.id}", cookies=cookies_a
     )
@@ -279,7 +279,7 @@ async def test_alta_de_un_auto_nuevo_desde_la_ficha(client, cookies_a, lav):
     )
     assert ok.status_code == 201, ok.text
     (auto,) = ok.json()["vehicles"]
-    assert auto["plate"] == "AB 987 YZ" and auto["is_primary"] is True
+    assert auto["plate"] == "AB987YZ" and auto["is_primary"] is True
     assert auto["brand_model"] == "Fiat Cronos"
     repetida = await client.post(
         f"/v1/customers/{cliente.id}/vehicles/new", json={"plate": "DD444DD"}, cookies=cookies_a
@@ -316,7 +316,7 @@ async def test_el_csv_de_clientes_lleva_estadisticas_y_neutraliza_formulas(clien
     )
     assert len(lineas) == 3  # cabecera + "Cliente Uno" + el nuevo
     propio = next(x for x in lineas if "HYPERLINK" in x)
-    assert propio.startswith('\'=HYPERLINK(1),+5491155550006,,EF 789 GH,1,2000000,"20000,00"')
+    assert propio.startswith('\'=HYPERLINK(1),+5491155550006,,EF789GH,1,2000000,"20000,00"')
     assert propio.endswith(",0")
 
 
@@ -411,9 +411,12 @@ async def test_el_csv_neutraliza_una_patente_que_arranca_como_formula(client, co
     r = await client.patch(
         f"/v1/vehicles/{auto.id}", json={"plate": "=HYPERLINK(1)"}, cookies=cookies_a
     )
-    assert r.status_code == 200 and r.json()["plate"] == "=HYPERLINK(1)"
+    assert (
+        r.status_code == 200 and r.json()["plate"] == "HYPERLINK1"
+    )  # canónica: ya no puede arrancar con «=»
     csv = await client.get("/v1/customers/export.csv", cookies=cookies_a)
-    assert ",'=HYPERLINK(1)," in csv.text and ",=HYPERLINK(1)," not in csv.text
+    # La patente guardada ya no puede arrancar con «=»: nada que neutralizar.
+    assert ",HYPERLINK1," in csv.text and ",=HYPERLINK(1)," not in csv.text
 
 
 async def test_el_tamano_habitual_se_limpia_con_null_por_http(client, cookies_a, lav):
