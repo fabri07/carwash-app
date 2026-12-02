@@ -42,7 +42,9 @@ _REDACTED = "[Filtered]"
 _SENSITIVE_KEY_RE = re.compile(
     r"(authoriz|token|password|cookie|secret|"
     r"patente|dominio|dni|email|phone|telefono|"
-    r"amount|customer_name|nombre_cliente)",
+    r"amount|customer_name|nombre_cliente|"
+    # F7B: texto libre de los costos y el nombre del personal (PII de terceros).
+    r"description|concept|notes|employee_name)",
     re.IGNORECASE,
 )
 # Red de seguridad adicional por VALOR, para el caso de una clave genérica

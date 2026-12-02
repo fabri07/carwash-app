@@ -30,7 +30,13 @@ from app.application.services.agenda_service import LocalRange
 from app.application.services.booking_inbox_service import BookingInboxService
 from app.application.services.job_service import RetroPayment
 from app.application.services.operation_service import ManualDeposit
-from app.domain.enums import BookingSource, Channel, DepositStatus, PricingMode
+from app.domain.enums import (
+    BookingSource,
+    Channel,
+    DepositStatus,
+    PricingMode,
+    StaffPaymentModality,
+)
 from app.tests.application._armado import AHORA, PRECIO_FIJO, SENA, Lavadero, T
 from app.tests.application._bandeja import en_revision
 
@@ -97,6 +103,21 @@ async def perdido(lv: Lavadero) -> uuid.UUID:
     return turno.id
 
 
+async def _pago_personal(lv: Lavadero, persona: uuid.UUID, **pisar: Any) -> Any:
+    """Un pago al personal `PENDIENTE` de A (monto único: no choca con la clave ni el reparto)."""
+    datos: dict[str, Any] = {
+        "employee_id": persona,
+        "amount_cents": 50_000,
+        "period_from": T.date(),
+        "period_to": T.date(),
+        "modality": StaffPaymentModality.POR_DIA,
+        "is_tip_share": False,
+        "notes": None,
+        "idempotency_key": k(),
+    }
+    return await lv.pagos_personal.create(**{**datos, **pisar})
+
+
 async def armar_a(lv: Lavadero) -> Ids:
     """Una fila de A lista para cada operación: si el tenant no se chequeara, funcionaría."""
     ids = _catalogo(lv)
@@ -122,6 +143,30 @@ async def armar_a(lv: Lavadero) -> Ids:
             idempotency_key=k(),
         )
     ).id
+    # F7B: un gasto, un retiro, una persona y dos pagos (uno pendiente, uno pagado) vivos de A.
+    ids["gasto"] = (
+        await lv.gastos.create(
+            expense_date=T.date(),
+            category="Insumos",
+            description=None,
+            amount_cents=10_000,
+            payment_method_id=lv.efectivo,
+            idempotency_key=k(),
+        )
+    ).id
+    ids["retiro"] = (
+        await lv.retiros.create(
+            withdrawal_date=T.date(),
+            concept="Retiro",
+            amount_cents=10_000,
+            payment_method_id=lv.efectivo,
+            idempotency_key=k(),
+        )
+    ).id
+    ids["persona"] = (await lv.personal.create(name="Persona A", user_id=None, notes=None)).id
+    ids["persona_baja"] = (await lv.personal.create(name="Baja A", user_id=None, notes=None)).id
+    ids["pago_personal"] = (await _pago_personal(lv, ids["persona"])).id
+    ids["pago_personal_pendiente"] = (await _pago_personal(lv, ids["persona"])).id
     # Turno a las T (puesto 1), llegó 30' tarde: cancelable por demora con tolerancia 20.
     ids["job_turno_presente"] = (await lv.recibido(llegada=T + timedelta(minutes=30))).id
     otra_hora = T + timedelta(hours=8)
@@ -421,6 +466,82 @@ INTENTOS: dict[str, Intento] = {
             idempotency_key=k(),
         ),
         "CashService.close",
+    ),
+    # ── F7B · costos mínimos: cada id de A, pedido por B, es un 404 uniforme ──
+    "gasto.void": Intento(
+        "gasto",
+        "expenses",
+        lambda lv, ib, x: lv.gastos.void(x, reason="Cargado dos veces"),
+        "ExpenseService.void",
+    ),
+    "gasto.create_medio_ajeno": Intento(
+        "efectivo",
+        "payment_methods",
+        lambda lv, ib, x: lv.gastos.create(
+            expense_date=T.date(),
+            category="Insumos",
+            description=None,
+            amount_cents=1_000,
+            payment_method_id=x,
+            idempotency_key=k(),
+        ),
+        "ExpenseService.create",
+    ),
+    "retiro.void": Intento(
+        "retiro",
+        "withdrawals",
+        lambda lv, ib, x: lv.retiros.void(x, reason="Cargado dos veces"),
+        "WithdrawalService.void",
+    ),
+    "retiro.create_medio_ajeno": Intento(
+        "efectivo",
+        "payment_methods",
+        lambda lv, ib, x: lv.retiros.create(
+            withdrawal_date=T.date(),
+            concept="Retiro",
+            amount_cents=1_000,
+            payment_method_id=x,
+            idempotency_key=k(),
+        ),
+        "WithdrawalService.create",
+    ),
+    "personal.update": Intento(
+        "persona",
+        "employees",
+        lambda lv, ib, x: lv.personal.update(x, {"name": "Pisado"}),
+        "EmployeeService.update",
+    ),
+    "personal.deactivate": Intento(
+        "persona_baja",
+        "employees",
+        lambda lv, ib, x: lv.personal.deactivate(x),
+        "EmployeeService.deactivate",
+    ),
+    "personal.create_cuenta_ajena": Intento(
+        "owner",
+        "users",
+        lambda lv, ib, x: lv.personal.create(name="Con cuenta ajena", user_id=x, notes=None),
+        "EmployeeService.create",
+    ),
+    "pago_personal.create_persona_ajena": Intento(
+        "persona",
+        "employees",
+        lambda lv, ib, x: _pago_personal(lv, x, amount_cents=77_000),
+        "StaffPaymentService.create",
+    ),
+    "pago_personal.pay": Intento(
+        "pago_personal_pendiente",
+        "staff_payments",
+        lambda lv, ib, x: lv.pagos_personal.pay(
+            x, payment_method_id=ib["efectivo"], paid_on=T.date(), idempotency_key=k()
+        ),
+        "StaffPaymentService.pay",
+    ),
+    "pago_personal.void": Intento(
+        "pago_personal",
+        "staff_payments",
+        lambda lv, ib, x: lv.pagos_personal.void(x, reason="Cargado dos veces"),
+        "StaffPaymentService.void",
     ),
     "cash.void_closing": Intento(
         "cierre",
@@ -1072,6 +1193,7 @@ INTENTOS: dict[str, Intento] = {
 #: con dónde se cubren.
 CUBIERTAS_APARTE: dict[str, str] = {
     "BookingService.expire_holds": "test_expire_holds_con_el_puesto_de_a_no_vence_nada",
+    "StaffPaymentService.page": "filtra por employee_id: lo cubre test_aislamiento_repositorios",
     "CashService.movements": "test_movimientos_filtrando_por_el_medio_de_a_no_trae_nada",
     "CashService.movements_for_csv": "test_movimientos_filtrando_por_el_medio_de_a_no_trae_nada",
 }

@@ -351,6 +351,45 @@ RECETAS: dict[str, Receta] = {
         "actor_user_id": c["users"],
         "idempotency_key": f"cierre-{c.tag}",
     },
+    # ── F7B · costos mínimos ──
+    "employees": lambda c: {
+        "name": f"Persona {c.tag}",
+        "user_id": c["users"],
+        "notes": "sintético",
+    },
+    "staff_payments": lambda c: {
+        "employee_id": c["employees"],
+        "amount_cents": 500_000,
+        "period_from": INICIO_TURNO.date() - timedelta(days=1),
+        "period_to": INICIO_TURNO.date(),
+        "modality": "POR_DIA",
+        "status": "PAGADO",
+        "is_tip_share": True,
+        "paid_at": INICIO_TURNO - timedelta(days=1),
+        "payment_method_id": c["payment_methods"],
+        "actor_user_id": c["users"],
+        "idempotency_key": f"pago-personal-{c.tag}",
+        "notes": "sintético",
+    },
+    "expenses": lambda c: {
+        "expense_date": INICIO_TURNO.date(),
+        "category": "Insumos",
+        "description": "sintético",
+        "amount_cents": 120_000,
+        "payment_method_id": c["payment_methods"],
+        "actor_user_id": c["users"],
+        "idempotency_key": f"gasto-{c.tag}",
+        "notes": "sintético",
+    },
+    "withdrawals": lambda c: {
+        "withdrawal_date": INICIO_TURNO.date(),
+        "concept": "sintético",
+        "amount_cents": 80_000,
+        "payment_method_id": c["payment_methods"],
+        "actor_user_id": c["users"],
+        "idempotency_key": f"retiro-{c.tag}",
+        "notes": "sintético",
+    },
 }
 
 
@@ -360,6 +399,15 @@ RECETAS: dict[str, Receta] = {
 #: a STAFF en el mismo UPDATE.
 _SET_ACOMPANANTE: dict[tuple[str, str], str] = {
     ("users", "permission_profile_id"): "role = 'STAFF', ",
+    # F7B: el movimiento sembrado es un COBRO con `payment_id`; `origen_coherente` exige que un
+    # egreso tenga su origen y ningún pago.
+    ("cash_movements", "expense_id"): "kind = 'GASTO', direction = 'SALIDA', payment_id = NULL, ",
+    ("cash_movements", "withdrawal_id"): (
+        "kind = 'RETIRO', direction = 'SALIDA', payment_id = NULL, "
+    ),
+    ("cash_movements", "staff_payment_id"): (
+        "kind = 'PAGO_EMPLEADO', direction = 'SALIDA', payment_id = NULL, "
+    ),
 }
 
 

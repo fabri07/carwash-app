@@ -15,6 +15,7 @@ from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, Query, Response, status
 
+from app.api.v1._csv import pesos, safe
 from app.api.v1.deps import DbSession, require_permission
 from app.api.v1.errors import IDEMPOTENT_RESPONSES, ApiError
 from app.api.v1.jobs import RequiredKey, guard_operation
@@ -44,22 +45,10 @@ router = APIRouter()
 
 DateFrom = Annotated[dt.date, Query(alias="from")]
 DateTo = Annotated[dt.date, Query(alias="to")]
-#: Para quien abre el CSV en una planilla: una celda que arranca con esto se ejecuta como fórmula.
-_FORMULA = ("=", "+", "-", "@", "\t", "\r")
 
 
 def _service(session: DbSession, user: User) -> CashService:
     return CashService(session, user.tenant_id, user.id)
-
-
-def _safe(text: str) -> str:
-    return "'" + text if text.startswith(_FORMULA) else text
-
-
-def _pesos(cents: int) -> str:
-    """`123456` → `1234,56`: enteros de punta a punta, la coma es solo presentación (M9)."""
-    pesos, rest = divmod(abs(cents), 100)
-    return f"{'-' if cents < 0 else ''}{pesos},{rest:02d}"
 
 
 @router.get("/day", response_model=CashDayResponse, responses=IDEMPOTENT_RESPONSES)
@@ -142,11 +131,11 @@ async def export_movements(
         writer.writerow(
             [
                 when.astimezone(zone).strftime("%Y-%m-%d %H:%M:%S"),
-                _safe(row.method_label),
+                safe(row.method_label),
                 m.kind.value,
                 m.direction.value,
                 m.amount_cents,
-                _pesos(m.amount_cents),
+                pesos(m.amount_cents),
                 p.commission_cents if p is not None else "",
                 str(p.job_id) if p is not None and p.job_id is not None else "",
             ]

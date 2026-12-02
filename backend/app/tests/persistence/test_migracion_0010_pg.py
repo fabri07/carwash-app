@@ -53,7 +53,15 @@ def test_la_migracion_congela_lo_mismo_que_el_dominio():
     # La migración congela la lista vigente en 0010; el dominio puede sumar reservados después
     # (F6 suma `agenda` y `operacion`; F7, `caja` y `clientes`): la congelada es un subconjunto.
     assert set(m.RESERVED_SLUGS) <= RESERVED_SLUGS
-    assert RESERVED_SLUGS - set(m.RESERVED_SLUGS) <= {"agenda", "operacion", "caja", "clientes"}
+    assert RESERVED_SLUGS - set(m.RESERVED_SLUGS) <= {
+        "agenda",
+        "operacion",
+        "caja",
+        "clientes",
+        "gastos",
+        "empleados",
+        "resumen",
+    }
     assert tuple(v.value for v in ServiceBookingMode) == m.BOOKING_MODES
     assert tuple(v.value for v in list(BookingStatus)[-2:]) == m.BOOKING_STATUS_ADDED
 

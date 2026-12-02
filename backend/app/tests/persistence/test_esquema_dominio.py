@@ -137,6 +137,9 @@ def test_los_checks_solo_de_postgres_son_los_que_sqlite_no_entiende():
         # F4: regex y `<@` sobre `text[]`.
         "ck_users_username_formato",
         "ck_permission_profiles_permisos_conocidos",
+        # F7B (0015): `num_nonnulls` y casts del enum nuevo, que SQLite no tiene.
+        "ck_cash_movements_origen_coherente",
+        "ck_staff_payments_estado_coherente",
     }
 
 

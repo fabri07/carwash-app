@@ -22,11 +22,16 @@ from app.application.services import (
     CrmService,
     CustomerService,
     DepositResolutionService,
+    EmployeeService,
+    ExpenseService,
     JobService,
     OperationService,
     PaymentInput,
     QuoteService,
+    ResultService,
+    StaffPaymentService,
     VehicleService,
+    WithdrawalService,
 )
 from app.domain.enums import BookingSource, Channel, PricingMode
 from app.domain.roles import Role
@@ -92,6 +97,26 @@ class Lavadero:
     @property
     def caja(self) -> CashService:
         return CashService(self.session, self.tenant_id, self.owner_id)
+
+    @property
+    def gastos(self) -> ExpenseService:
+        return ExpenseService(self.session, self.tenant_id, self.owner_id)
+
+    @property
+    def retiros(self) -> WithdrawalService:
+        return WithdrawalService(self.session, self.tenant_id, self.owner_id)
+
+    @property
+    def personal(self) -> EmployeeService:
+        return EmployeeService(self.session, self.tenant_id, self.owner_id)
+
+    @property
+    def pagos_personal(self) -> StaffPaymentService:
+        return StaffPaymentService(self.session, self.tenant_id, self.owner_id)
+
+    @property
+    def resultado(self) -> ResultService:
+        return ResultService(self.session, self.tenant_id, self.owner_id)
 
     @property
     def operacion(self) -> OperationService:
@@ -246,7 +271,7 @@ async def armar_catalogo(
         )
     puesto = await catalogo.create_resource("Puesto 1")
     puesto_2 = await catalogo.create_resource("Puesto 2", sort_order=1)
-    efectivo = await catalogo.create_payment_method("EFECTIVO", "Efectivo")
+    efectivo = await catalogo.create_payment_method("EFECTIVO", "Efectivo", for_expense=True)
     credito = await catalogo.create_payment_method(
         "CREDITO", "Crédito", commission_bps=COMISION_CREDITO_BPS
     )

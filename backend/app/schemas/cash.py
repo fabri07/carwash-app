@@ -203,6 +203,9 @@ class TipsBagResponse(CamelModel):
     gross_cents: int
     commission_cents: int
     net_cents: int
+    #: F7B (D7B-6): lo ya repartido (pagos al personal de reparto, pagados) y lo que queda.
+    distributed_cents: int
+    undistributed_cents: int
     by_method: list[TipMethodResponse]
     lines: list[TipLineResponse]
     truncated: bool
@@ -215,6 +218,8 @@ class TipsBagResponse(CamelModel):
             gross_cents=b.gross_cents,
             commission_cents=b.commission_cents,
             net_cents=b.net_cents,
+            distributed_cents=b.distributed_cents,
+            undistributed_cents=b.undistributed_cents,
             by_method=[
                 TipMethodResponse(
                     payment_method_id=m.payment_method_id,

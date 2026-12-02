@@ -11,6 +11,7 @@ from app.api.v1 import (
     cancellations,
     cash,
     catalog,
+    costs,
     customers,
     jobs,
     onboarding,
@@ -57,3 +58,8 @@ api_router.include_router(jobs.router, prefix="/jobs", tags=["Operación"])
 api_router.include_router(customers.router, prefix="/customers", tags=["Clientes"])
 api_router.include_router(customers.vehicles, prefix="/vehicles", tags=["Clientes"])
 api_router.include_router(cash.router, prefix="/cash", tags=["Caja"])
+api_router.include_router(costs.result, prefix="/cash", tags=["Costos"])
+api_router.include_router(costs.expenses, prefix="/expenses", tags=["Costos"])
+api_router.include_router(costs.withdrawals, prefix="/withdrawals", tags=["Costos"])
+api_router.include_router(costs.employees, prefix="/employees", tags=["Costos"])
+api_router.include_router(costs.staff_payments, prefix="/employee-payments", tags=["Costos"])

@@ -16,7 +16,7 @@ import type { ErrorEvent, EventHint } from "@sentry/nextjs";
 export const REDACTED = "[Filtered]";
 
 export const SENSITIVE_KEY_RE =
-  /(authoriz|token|password|cookie|secret|dni|email|phone|telefono|amount|customer_name|nombre_cliente|patente|dominio)/i;
+  /(authoriz|token|password|cookie|secret|dni|email|phone|telefono|amount|customer_name|nombre_cliente|patente|dominio|description|concept|notes|employee_name)/i;
 
 /** Patente argentina: Mercosur `AA123BB` y formato viejo `AAA123`. */
 export const PATENTE_VALUE_RE = /\b(?:[A-Z]{2}\s?-?\d{3}\s?-?[A-Z]{2}|[A-Z]{3}\s?-?\d{3})\b/i;

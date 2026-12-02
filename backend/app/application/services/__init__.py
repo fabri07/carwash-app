@@ -29,6 +29,7 @@ from app.application.services.customer_service import (
     VehicleService,
 )
 from app.application.services.deposit_resolution_service import DepositResolutionService
+from app.application.services.expense_service import ExpenseService, WithdrawalService
 from app.application.services.job_service import JobService, RetroPayment
 from app.application.services.operation_service import (
     DayView,
@@ -38,6 +39,8 @@ from app.application.services.operation_service import (
     OperationService,
 )
 from app.application.services.quote_service import QuoteService
+from app.application.services.result_service import ResultService
+from app.application.services.staff_service import EmployeeService, StaffPaymentService
 
 __all__ = [
     "AgendaService",
@@ -54,6 +57,8 @@ __all__ = [
     "DayView",
     "DepositConfirmation",
     "DepositResolutionService",
+    "EmployeeService",
+    "ExpenseService",
     "InboxDeposit",
     "JobDetail",
     "JobService",
@@ -63,8 +68,11 @@ __all__ = [
     "PaymentInput",
     "QuoteService",
     "Rescheduled",
+    "ResultService",
     "RetroPayment",
+    "StaffPaymentService",
     "VehicleResolution",
     "VehicleService",
+    "WithdrawalService",
     "check_price",
 ]

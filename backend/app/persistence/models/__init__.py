@@ -18,6 +18,7 @@ from app.persistence.models.catalog import (
     ServiceScheduleRule,
     VehicleSize,
 )
+from app.persistence.models.costs import Employee, Expense, StaffPayment, Withdrawal
 from app.persistence.models.customer import Customer, CustomerVehicle, Vehicle
 from app.persistence.models.idempotency_key import IdempotencyKey
 from app.persistence.models.job import Job, JobEvent, JobInspection, JobItem
@@ -44,6 +45,8 @@ __all__ = [
     "Customer",
     "CustomerIncidentMark",
     "CustomerVehicle",
+    "Employee",
+    "Expense",
     "IdempotencyKey",
     "Job",
     "JobEvent",
@@ -60,6 +63,7 @@ __all__ = [
     "ServiceCategory",
     "ServicePrice",
     "ServiceScheduleRule",
+    "StaffPayment",
     "Tenant",
     "TenantSettings",
     "User",
@@ -68,4 +72,5 @@ __all__ = [
     "VehicleMake",
     "VehicleModel",
     "VehicleSize",
+    "Withdrawal",
 ]

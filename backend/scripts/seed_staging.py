@@ -63,10 +63,14 @@ from app.application.services import (  # noqa: E402
     CashService,
     CustomerService,
     DepositResolutionService,
+    EmployeeService,
+    ExpenseService,
     JobService,
     PaymentInput,
     QuoteService,
+    StaffPaymentService,
     VehicleService,
+    WithdrawalService,
 )
 from app.application.services.agenda_service import LocalRange  # noqa: E402
 from app.application.services.onboarding_service import (  # noqa: E402
@@ -88,6 +92,7 @@ from app.domain.enums import (  # noqa: E402
     DepositStatus,
     DirtLevel,
     PricingMode,
+    StaffPaymentModality,
 )
 from app.domain.roles import Role  # noqa: E402
 from app.domain.vehicle_catalog import VehicleBodyType  # noqa: E402
@@ -441,7 +446,7 @@ async def _seed_domain(
     efectivo = await catalogo.create_payment_method(
         "EFECTIVO", "Efectivo", settlement_account="Caja"
     )
-    await catalogo.create_payment_method(
+    transferencia = await catalogo.create_payment_method(
         "TRANSFERENCIA", "Transferencia", settlement_account="Banco", for_expense=True
     )
     credito = await catalogo.create_payment_method(
@@ -628,6 +633,44 @@ async def _seed_domain(
         # Los servicios se suman (adenda C1): lavado + motor.
         service_ids=[lavado.id, motor.id],
         channel=Channel.CALLE,
+    )
+
+    # 7. F7B · costos: un gasto, un retiro y un pago al personal ya pagado (todo sintético).
+    hoy = datetime.now(UTC).date()
+    await ExpenseService(session, tenant_id, owner_id).create(
+        expense_date=hoy,
+        category="Insumos",
+        description="Shampoo y paños (demo)",
+        amount_cents=450_000,
+        payment_method_id=transferencia.id,
+        idempotency_key=clave("gasto-7"),
+    )
+    await WithdrawalService(session, tenant_id, owner_id).create(
+        withdrawal_date=hoy,
+        concept="Retiro demo",
+        amount_cents=300_000,
+        payment_method_id=transferencia.id,
+        idempotency_key=clave("retiro-7"),
+    )
+    persona = await EmployeeService(session, tenant_id, owner_id).create(
+        name="Persona Demo", user_id=None, notes=None
+    )
+    pagos = StaffPaymentService(session, tenant_id, owner_id)
+    pendiente = await pagos.create(
+        employee_id=persona.id,
+        amount_cents=600_000,
+        period_from=hoy,
+        period_to=hoy,
+        modality=StaffPaymentModality.POR_DIA,
+        is_tip_share=False,
+        notes=None,
+        idempotency_key=clave("pago-personal-7"),
+    )
+    await pagos.pay(
+        pendiente.id,
+        payment_method_id=transferencia.id,
+        paid_on=hoy,
+        idempotency_key=clave("pagar-personal-7"),
     )
     return True
 

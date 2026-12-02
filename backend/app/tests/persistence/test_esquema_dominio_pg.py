@@ -48,6 +48,10 @@ MIGRACION_0011 = (
 MIGRACION_0012 = (
     Path(__file__).resolve().parents[2] / "persistence/migrations/versions/20261201_0012_caja_f7.py"
 )
+MIGRACION_0015 = (
+    Path(__file__).resolve().parents[2]
+    / "persistence/migrations/versions/20261203_0015_costos_f7b.py"
+)
 MIGRACION_0010 = (
     Path(__file__).resolve().parents[2]
     / "persistence/migrations/versions/20261111_0010_agenda_f5.py"
@@ -887,13 +891,16 @@ PYTHON_POR_TIPO: dict[str, type[StrEnum]] = {
     enums.CASH_DIRECTION_ENUM: enums.CashDirection,
     enums.CASH_MOVEMENT_KIND_ENUM: enums.CashMovementKind,
     enums.SERVICE_BOOKING_MODE_ENUM: enums.ServiceBookingMode,
+    enums.STAFF_PAYMENT_STATUS_ENUM: enums.StaffPaymentStatus,
+    enums.STAFF_PAYMENT_MODALITY_ENUM: enums.StaffPaymentModality,
 }
 
 
 def _congelados() -> dict[str, tuple[str, ...]]:
     """Los enums que congeló la 0003, más lo que la 0010 (F5) agregó (un tipo nuevo y dos
     valores al final de `booking_status`), la 0011 (F6): `job_entry_mode`, y la 0012 (F7): `PROPINA`
-    al final de `payment_kind` y de `cash_movement_kind`."""
+    al final de `payment_kind` y de `cash_movement_kind`, y la 0015 (F7B): tres egresos más en
+    `cash_movement_kind` y dos tipos nuevos."""
     spec = importlib.util.spec_from_file_location("migracion_0010", MIGRACION_0010)
     assert spec is not None and spec.loader is not None
     f5 = importlib.util.module_from_spec(spec)
@@ -918,6 +925,16 @@ def _congelados() -> dict[str, tuple[str, ...]]:
         *congelados["cash_movement_kind"],
         *f7.CASH_MOVEMENT_KIND_ADDED,
     )
+    spec = importlib.util.spec_from_file_location("migracion_0015", MIGRACION_0015)
+    assert spec is not None and spec.loader is not None
+    f7b = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(f7b)
+    congelados["cash_movement_kind"] = (
+        *congelados["cash_movement_kind"],
+        *f7b.CASH_MOVEMENT_KIND_ADDED,
+    )
+    congelados[f7b.STAFF_PAYMENT_STATUS_ENUM] = f7b.STAFF_PAYMENT_STATUSES
+    congelados[f7b.STAFF_PAYMENT_MODALITY_ENUM] = f7b.STAFF_PAYMENT_MODALITIES
     return congelados
 
 

@@ -5,6 +5,8 @@ import { apiErrorCode, genericMessage } from "@/lib/errors";
 /** Errores de la caja en castellano. El texto del backend viene en inglés: no se muestra. */
 export function cajaErrorMessage(e: unknown): string {
   switch (apiErrorCode(e)) {
+    case "PAYMENT_METHOD_NOT_FOR_EXPENSE":
+      return "Ese medio de pago no está habilitado para egresos. Activalo en Configuración → Medios de pago.";
     case "CLOSING_EXISTS":
       return "Ya hay un cierre de ese medio para ese día. Anulalo primero si hay que corregirlo.";
     case "CONFLICT":

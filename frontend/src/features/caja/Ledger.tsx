@@ -34,6 +34,9 @@ const KIND_LABELS: Record<MovementKind, string> = {
   DEVOLUCION: "Devolución",
   AJUSTE: "Ajuste",
   PROPINA: "Propina",
+  GASTO: "Gasto",
+  RETIRO: "Retiro del dueño",
+  PAGO_EMPLEADO: "Pago al personal",
 };
 const KINDS = Object.keys(KIND_LABELS) as MovementKind[];
 

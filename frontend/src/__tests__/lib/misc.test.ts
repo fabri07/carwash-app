@@ -25,6 +25,13 @@ describe("sentryScrub (patente es el PII fuerte)", () => {
     expect(PATENTE_VALUE_RE.test("dummy-resources")).toBe(false);
   });
 
+  it("redacta el texto libre de los costos (F7B)", () => {
+    for (const key of ["description", "concept", "notes", "employee_name"]) {
+      expect(redactValue(key, "Ana")).toBe(REDACTED);
+    }
+    expect(redactValue("category", "Insumos")).toBe("Insumos");
+  });
+
   it("redacta por clave y por valor", () => {
     expect(redactValue("patente", "x")).toBe(REDACTED);
     expect(redactValue("Cookie", "x")).toBe(REDACTED);

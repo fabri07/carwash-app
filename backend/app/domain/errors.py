@@ -42,6 +42,8 @@ class ErrorCode(StrEnum):
     PLATE_TAKEN = "PLATE_TAKEN"
     #: Ya hay un cierre de caja vivo de ese medio y ese día (FASE-7-CONTRATO §3.2, M11).
     CLOSING_EXISTS = "CLOSING_EXISTS"
+    #: El medio de pago no está habilitado para egresos (`for_expense = false`) — FASE-7B §5.
+    PAYMENT_METHOD_NOT_FOR_EXPENSE = "PAYMENT_METHOD_NOT_FOR_EXPENSE"
     VALIDATION_ERROR = "VALIDATION_ERROR"
     RATE_LIMITED = "RATE_LIMITED"
     INTERNAL_ERROR = "INTERNAL_ERROR"

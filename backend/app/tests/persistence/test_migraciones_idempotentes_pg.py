@@ -43,8 +43,9 @@ async def test_reaplicar_con_stamp_atrasado_no_falla(pg_admin_engine):
     # `service_categories`; F4.4 suma `vehicle_makes`, `vehicle_models`, `vehicle_colors` y
     # `body_type_sizes`; F5 suma `service_schedule_rules`, `schedule_openings`,
     # `customer_incident_marks` y la lectura del dueño de `tenants` y `tenant_settings`;
-    # F7 suma `cash_closings`.
-    assert politicas == 5 + 26 + 3 + 2 + 1
+    # F7 suma `cash_closings`; F7B suma `expenses`, `withdrawals`, `employees` y
+    # `staff_payments`.
+    assert politicas == 5 + 26 + 3 + 2 + 1 + 4
     assert funciones == 1
     # Re-aplicar no duplica lo que no tiene `IF NOT EXISTS` nativo.
     assert triggers == 1

@@ -51,3 +51,26 @@ def test_init_sin_dsn_es_no_op(settings_env):
     settings_env(APP_ENV="production", SENTRY_DSN="")
     sentry.init_sentry("web")
     assert sentry._resolve_release()
+
+
+def test_texto_libre_de_los_costos_y_nombre_del_personal_se_redactan():
+    """F7B: descripción del gasto, concepto del retiro, notas y nombre de la persona."""
+    out = sentry._scrub_event(
+        {
+            "extra": {
+                "description": "Shampoo",
+                "concept": "Retiro",
+                "notes": "[anulado: error]",
+                "employee_name": "Ana",
+                "category": "Insumos",
+            }
+        },
+        {},
+    )
+    assert out["extra"] == {
+        "description": "[Filtered]",
+        "concept": "[Filtered]",
+        "notes": "[Filtered]",
+        "employee_name": "[Filtered]",
+        "category": "Insumos",
+    }
