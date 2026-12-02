@@ -27,9 +27,10 @@ vehículos, personalización y wizard de alta; checkpoint en staging hecho el 20
 
 **Fase 5 completa** (contrato: `docs/adr/FASE-5-CONTRATO.md`): contrato, motor de disponibilidad y
 configuración de agenda (5.1), turnero público (5.2) y bandeja del dueño (5.3); checkpoint en staging
-hecho el 2026-11-16. **Fase 6 construida y mergeada** (contrato: `docs/adr/FASE-6-CONTRATO.md`): API de agenda y
-operación del job (6.1), cola offline endurecida (6.3) y pantallas de agenda y operación (6.2). Falta el
-checkpoint manual (T4): lavado completo en modo avión y carga retrospectiva.
+hecho el 2026-11-16. **Fase 6 completa** (contrato: `docs/adr/FASE-6-CONTRATO.md`): API de agenda y
+operación del job (6.1), cola offline endurecida (6.3) y pantallas de agenda y operación (6.2);
+checkpoint en staging hecho el 2026-11-30 (lavado completo en modo avión y carga retrospectiva, ambos OK).
+Sigue F7 (caja y CRM), que arranca con su contrato.
 
 El **relevamiento de la planilla del 2026-11-10** sumó al MVP fidelidad y avisos por WhatsApp (F7C nueva),
 propinas (F7), reglas horarias por servicio, bloqueos y lista de espera (F5) y carga retrospectiva (F6).
