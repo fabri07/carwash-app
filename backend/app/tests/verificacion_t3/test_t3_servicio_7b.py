@@ -177,8 +177,10 @@ async def test_pay_misma_clave_otro_medio_o_fecha_es_409(lav):
 async def test_replay_de_alta_con_fecha_futura_invalida_igual_devuelve(lav):
     """Un reenvío exacto no debe romper aunque haya pasado el día (offline)."""
     k = _k()
-    a = await _gasto(lav, 1000, idempotency_key=k, expense_date=date.today() + timedelta(days=1))
-    b = await _gasto(lav, 1000, idempotency_key=k, expense_date=date.today() + timedelta(days=1))
+    # «Hoy» es el del negocio (Córdoba), no el del servidor: en UTC, de noche, ya es otro día.
+    manana = datetime.now(ZoneInfo("America/Argentina/Cordoba")).date() + timedelta(days=1)
+    a = await _gasto(lav, 1000, idempotency_key=k, expense_date=manana)
+    b = await _gasto(lav, 1000, idempotency_key=k, expense_date=manana)
     assert a.id == b.id
 
 
