@@ -10,8 +10,9 @@ período (R8).
 import uuid
 from dataclasses import dataclass
 from datetime import date
+from zoneinfo import ZoneInfo
 
-from sqlalchemy import select
+from sqlalchemy import select, text
 
 from app.application.services._base import ServiceBase, alive_unique, first_match, require_key
 from app.application.services._egress import (
@@ -82,6 +83,11 @@ class StaffPaymentPage:
     total: int
 
 
+def tip_pool_lock_key(tenant_id: uuid.UUID) -> str:
+    """Clave del candado de reparto de un negocio (`pg_advisory_xact_lock`)."""
+    return f"tip-pool:{tenant_id}"
+
+
 class EmployeeService(ServiceBase):
     async def _check_user(self, user_id: uuid.UUID | None) -> None:
         """El vínculo con una cuenta del equipo es opcional y manual; si viene, es del negocio."""
@@ -135,6 +141,8 @@ class EmployeeService(ServiceBase):
         try:
             async with guarded_savepoint(self._session, _EMPLOYEE_NAME):
                 if "name" in changes:
+                    if changes["name"] is None:
+                        raise GuardFailedError("the name cannot be empty")
                     cleaned = clean_text(
                         str(changes["name"]), field="name", maximum=NAME_MAX, required=True
                     )
@@ -198,6 +206,7 @@ class StaffPaymentService(ServiceBase):
                 or previous.period_to != period_to
                 or previous.modality != modality
                 or previous.is_tip_share != is_tip_share
+                or previous.notes != cleaned_notes
             ):
                 raise IdempotencyKeyReusedError(key)
             return previous
@@ -235,6 +244,16 @@ class StaffPaymentService(ServiceBase):
             ) from exc  # pragma: no cover  # el ganador de la carrera siempre existe
         return payment
 
+    async def _lock_tip_pool(self) -> None:
+        """Serializa los repartos de propinas del negocio hasta el fin de la transacción: el tope
+        (R8) se lee y se suma, y dos pedidos en vuelo leerían lo mismo y pasarían los dos. En
+        SQLite (tests rápidos) hay una sola conexión: no hace falta."""
+        if self._session.get_bind().dialect.name == "postgresql":
+            await self._session.execute(
+                text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"),
+                {"key": tip_pool_lock_key(self._tenant_id)},
+            )
+
     async def _check_tip_room(
         self,
         amount_cents: int,
@@ -245,6 +264,7 @@ class StaffPaymentService(ServiceBase):
     ) -> None:
         """R8: lo repartido no pasa de la bolsa **neta** del período (lo que la pantalla llama
         «Neto a repartir»). Cuenta el reparto vivo pendiente o pagado de períodos que se pisan."""
+        await self._lock_tip_pool()
         bag = await CashService(self._session, self._tenant_id, self._actor_user_id).tips(
             period_from, period_to
         )
@@ -268,6 +288,13 @@ class StaffPaymentService(ServiceBase):
         )
         return StaffPaymentPage([StaffPaymentRow(p, name) for p, name in rows], total)
 
+    async def row(self, payment_id: uuid.UUID) -> StaffPaymentRow:
+        await self._enter()
+        found = await StaffPaymentRepository(self._session).row_of(self._tenant_id, payment_id)
+        if found is None:
+            raise NotFoundError("staff_payments", payment_id)
+        return StaffPaymentRow(*found)
+
     async def pay(
         self,
         payment_id: uuid.UUID,
@@ -289,7 +316,10 @@ class StaffPaymentService(ServiceBase):
             # La misma clave sobre este mismo pago es un reenvío (la cola offline); sobre otra
             # operación del libro no lo es.
             if previous.staff_payment_id == payment.id and previous.voided_at is None:
-                return payment
+                tz = await tenant_timezone(self._session, self._tenant_id)
+                same_day = previous.occurred_at.astimezone(ZoneInfo(tz)).date() == paid_on
+                if previous.payment_method_id == payment_method_id and same_day:
+                    return payment
             raise IdempotencyKeyReusedError(key)
         if payment.status == StaffPaymentStatus.PAGADO:
             raise StaffPaymentAlreadyPaidError("the payment was already paid")

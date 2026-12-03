@@ -669,6 +669,12 @@ async def _pagos_reparto_comprometido(repo: Any, a: "Lavadero", t: uuid.UUID) ->
     return _solo_id(comprometido, a.ids["staff_payments"])
 
 
+async def _fila(r: Any, t: uuid.UUID, id_: uuid.UUID) -> list[Any]:
+    """`row_of` devuelve `(entidad, etiqueta)`: el caso mira la entidad."""
+    found = await r.row_of(t, id_)
+    return [] if found is None else [found[0]]
+
+
 CASOS_PROPIOS: dict[tuple[str, str], Caso] = {
     ("BookingRepository", "lock_expired_holds"): lambda r, a, t: r.lock_expired_holds(
         a.ids["resources"], MUY_TARDE, t
@@ -756,6 +762,9 @@ CASOS_PROPIOS: dict[tuple[str, str], Caso] = {
     # ── F7B · costos mínimos ──
     ("ExpenseRepository", "by_key"): lambda r, a, t: r.by_key(t, a.claves["expense_key"]),
     ("ExpenseRepository", "any_for_update"): lambda r, a, t: r.any_for_update(t, a.ids["expenses"]),
+    ("ExpenseRepository", "row_of"): lambda r, a, t: _fila(r, t, a.ids["expenses"]),
+    ("WithdrawalRepository", "row_of"): lambda r, a, t: _fila(r, t, a.ids["withdrawals"]),
+    ("StaffPaymentRepository", "row_of"): lambda r, a, t: _fila(r, t, a.ids["staff_payments"]),
     ("ExpenseRepository", "page"): _gastos_pagina,
     ("ExpenseRepository", "total"): _gastos_total,
     ("ExpenseRepository", "categories"): _gastos_categorias,

@@ -188,8 +188,9 @@ class TipsBag:
     by_method: list[TipMethod]
     lines: list[TipLine]
     truncated: bool
-    #: F7B (D7B-6): lo que el dueño ya repartió, como pagos al personal con `is_tip_share` ya
-    #: pagados en el período.
+    #: F7B (D7B-6): lo ya repartido o comprometido de la bolsa: pagos al personal con `is_tip_share`
+    #: vivos (pendientes o pagados) de períodos que se pisan con éste. Misma definición que el tope
+    #: de reparto (R8), para que la pantalla y el servidor digan lo mismo.
     distributed_cents: int = 0
 
     @property
@@ -198,7 +199,7 @@ class TipsBag:
 
     @property
     def undistributed_cents(self) -> int:
-        return self.net_cents - self.distributed_cents
+        return max(0, self.net_cents - self.distributed_cents)
 
 
 @dataclass(frozen=True, slots=True)
@@ -412,8 +413,8 @@ class CashService(ServiceBase):
             by_method=by_method,
             lines=lines,
             truncated=truncated,
-            distributed_cents=await StaffPaymentRepository(self._session).tips_distributed(
-                self._tenant_id, start, end
+            distributed_cents=await StaffPaymentRepository(self._session).tip_shares_overlapping(
+                self._tenant_id, day_from, day_to
             ),
         )
 

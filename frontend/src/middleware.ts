@@ -44,6 +44,9 @@ export const PROTECTED_PREFIXES = [
   "/operacion",
   "/caja",
   "/clientes",
+  "/gastos",
+  "/empleados",
+  "/resumen",
 ];
 const AUTH_PAGES = ["/login", "/register"];
 

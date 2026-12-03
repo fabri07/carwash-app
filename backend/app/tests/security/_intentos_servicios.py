@@ -474,6 +474,24 @@ INTENTOS: dict[str, Intento] = {
         lambda lv, ib, x: lv.gastos.void(x, reason="Cargado dos veces"),
         "ExpenseService.void",
     ),
+    "gasto.row": Intento(
+        "gasto",
+        "expenses",
+        lambda lv, ib, x: lv.gastos.row(x),
+        "ExpenseService.row",
+    ),
+    "retiro.row": Intento(
+        "retiro",
+        "withdrawals",
+        lambda lv, ib, x: lv.retiros.row(x),
+        "WithdrawalService.row",
+    ),
+    "pago_personal.row": Intento(
+        "pago_personal",
+        "staff_payments",
+        lambda lv, ib, x: lv.pagos_personal.row(x),
+        "StaffPaymentService.row",
+    ),
     "gasto.create_medio_ajeno": Intento(
         "efectivo",
         "payment_methods",

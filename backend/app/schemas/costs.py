@@ -211,15 +211,16 @@ class ResultResponse(CamelModel):
     expenses_cents: int
     staff_paid_cents: int
     operating_result_cents: int
-    withdrawals_cents: int
-    available_cents: int
+    #: Solo para el dueño (D7B-8): quien ve el resultado sin serlo recibe `null` en estos dos.
+    withdrawals_cents: int | None
+    available_cents: int | None
     #: Informativos (no entran a la cuenta).
     invoiced_cents: int
     staff_pending_cents: int
     expenses_by_category: list[CategoryTotalResponse]
 
     @classmethod
-    def of(cls, r: ResultView) -> "ResultResponse":
+    def of(cls, r: ResultView, *, is_owner: bool) -> "ResultResponse":
         return cls(
             date_from=r.date_from,
             date_to=r.date_to,
@@ -231,8 +232,8 @@ class ResultResponse(CamelModel):
             expenses_cents=r.expenses_cents,
             staff_paid_cents=r.staff_paid_cents,
             operating_result_cents=r.operating_result_cents,
-            withdrawals_cents=r.withdrawals_cents,
-            available_cents=r.available_cents,
+            withdrawals_cents=r.withdrawals_cents if is_owner else None,
+            available_cents=r.available_cents if is_owner else None,
             invoiced_cents=r.invoiced_cents,
             staff_pending_cents=r.staff_pending_cents,
             expenses_by_category=[CategoryTotalResponse.of(c) for c in r.expenses_by_category],
