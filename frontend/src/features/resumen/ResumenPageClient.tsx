@@ -141,8 +141,13 @@ function Resumen() {
             <Line label="Gastos" cents={r.expenses_cents} sign="−" />
             <Line label="Pagos al personal" cents={r.staff_paid_cents} sign="−" />
             <Line label="Resultado operativo" cents={r.operating_result_cents} strong />
-            <Line label="Retiros del dueño" cents={r.withdrawals_cents} sign="−" />
-            <Line label="Dinero disponible" cents={r.available_cents} strong />
+            {/* Solo el dueño ve los retiros y lo disponible: para el resto el servidor manda null. */}
+            {r.withdrawals_cents !== null && (
+              <Line label="Retiros del dueño" cents={r.withdrawals_cents} sign="−" />
+            )}
+            {r.available_cents !== null && (
+              <Line label="Dinero disponible" cents={r.available_cents} strong />
+            )}
           </dl>
           <p className="text-xs text-muted-foreground">
             Informativo, no entra a la cuenta: facturado {formatARS(r.invoiced_cents)} · pagos al

@@ -32,6 +32,7 @@ from app.application.services.staff_service import (
 from app.domain.enums import StaffPaymentStatus
 from app.domain.errors import ErrorCode
 from app.domain.permissions import Permission
+from app.domain.roles import Role
 from app.persistence.models.user import User
 from app.schemas.common import PaginatedResponse
 from app.schemas.costs import (
@@ -444,7 +445,8 @@ async def get_result(
     return ResultResponse.of(
         await guard_costs(
             ResultService(session, user.tenant_id, user.id).result(date_from, date_to)
-        )
+        ),
+        is_owner=user.role == Role.OWNER,
     )
 
 
@@ -469,8 +471,14 @@ async def export_result(
         ("gastos", r.expenses_cents),
         ("pagos_al_personal", r.staff_paid_cents),
         ("resultado_operativo", r.operating_result_cents),
-        ("retiros_del_dueno", r.withdrawals_cents),
-        ("dinero_disponible", r.available_cents),
+        *(
+            [
+                ("retiros_del_dueno", r.withdrawals_cents),
+                ("dinero_disponible", r.available_cents),
+            ]
+            if user.role == Role.OWNER
+            else []
+        ),
         ("facturado_informativo", r.invoiced_cents),
         ("pagos_pendientes_informativo", r.staff_pending_cents),
     ]

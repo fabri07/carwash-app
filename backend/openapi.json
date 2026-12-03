@@ -6667,8 +6667,15 @@
         "description": "La cuenta entera, componente por componente, para que la pantalla muestre la fórmula.",
         "properties": {
           "available_cents": {
-            "title": "Available Cents",
-            "type": "integer"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Available Cents"
           },
           "collected_cents": {
             "title": "Collected Cents",
@@ -6728,8 +6735,15 @@
             "type": "integer"
           },
           "withdrawals_cents": {
-            "title": "Withdrawals Cents",
-            "type": "integer"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Withdrawals Cents"
           }
         },
         "required": [

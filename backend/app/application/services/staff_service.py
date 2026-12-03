@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from datetime import date
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import select
+from sqlalchemy import select, text
 
 from app.application.services._base import ServiceBase, alive_unique, first_match, require_key
 from app.application.services._egress import (
@@ -81,6 +81,11 @@ class StaffPaymentRow:
 class StaffPaymentPage:
     rows: list[StaffPaymentRow]
     total: int
+
+
+def tip_pool_lock_key(tenant_id: uuid.UUID) -> str:
+    """Clave del candado de reparto de un negocio (`pg_advisory_xact_lock`)."""
+    return f"tip-pool:{tenant_id}"
 
 
 class EmployeeService(ServiceBase):
@@ -239,6 +244,16 @@ class StaffPaymentService(ServiceBase):
             ) from exc  # pragma: no cover  # el ganador de la carrera siempre existe
         return payment
 
+    async def _lock_tip_pool(self) -> None:
+        """Serializa los repartos de propinas del negocio hasta el fin de la transacción: el tope
+        (R8) se lee y se suma, y dos pedidos en vuelo leerían lo mismo y pasarían los dos. En
+        SQLite (tests rápidos) hay una sola conexión: no hace falta."""
+        if self._session.get_bind().dialect.name == "postgresql":
+            await self._session.execute(
+                text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"),
+                {"key": tip_pool_lock_key(self._tenant_id)},
+            )
+
     async def _check_tip_room(
         self,
         amount_cents: int,
@@ -249,6 +264,7 @@ class StaffPaymentService(ServiceBase):
     ) -> None:
         """R8: lo repartido no pasa de la bolsa **neta** del período (lo que la pantalla llama
         «Neto a repartir»). Cuenta el reparto vivo pendiente o pagado de períodos que se pisan."""
+        await self._lock_tip_pool()
         bag = await CashService(self._session, self._tenant_id, self._actor_user_id).tips(
             period_from, period_to
         )

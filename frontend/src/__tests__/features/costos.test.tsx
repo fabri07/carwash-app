@@ -285,6 +285,19 @@ describe("/resumen", () => {
     expect(screen.getByText(/pagos al personal pendientes \$ 500,00/)).toBeInTheDocument();
   });
 
+  it("quien no es dueño no ve retiros ni dinero disponible (el servidor manda null)", async () => {
+    asStaff(["REPORTES_VER"]);
+    resumen.getResult.mockResolvedValue({
+      ...result,
+      withdrawals_cents: null,
+      available_cents: null,
+    });
+    renderUi(<ResumenPageClient />);
+    expect(await screen.findByText("Resultado operativo")).toBeInTheDocument();
+    expect(screen.queryByText("Retiros del dueño")).not.toBeInTheDocument();
+    expect(screen.queryByText("Dinero disponible")).not.toBeInTheDocument();
+  });
+
   it("un rango de más de 366 días se avisa y no se pide", async () => {
     renderUi(<ResumenPageClient />);
     const desde = await screen.findByLabelText("Desde");

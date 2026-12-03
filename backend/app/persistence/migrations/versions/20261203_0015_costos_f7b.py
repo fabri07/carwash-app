@@ -362,6 +362,13 @@ def downgrade() -> None:
             f"{found[STAFF_PAYMENTS]} pagos al personal vivos). Anularlos a mano "
             "(UPDATE … SET voided_at = now(), void_reason = 'ERROR_DE_CARGA') y reintentar."
         )
+    # Sin egresos vivos, lo que queda de estos tipos en el libro son filas anuladas: se borran para
+    # que un `upgrade` posterior pueda volver a crear el CHECK de origen (sin esto fallaría).
+    if _has_table("cash_movements"):
+        op.execute(
+            "DELETE FROM cash_movements "
+            "WHERE kind::text IN ('GASTO', 'RETIRO', 'PAGO_EMPLEADO') AND voided_at IS NOT NULL"
+        )
     op.execute(f"ALTER TABLE cash_movements DROP CONSTRAINT IF EXISTS {ORIGIN_CHECK}")
     for column, parent in MOVEMENT_ORIGINS:
         op.execute(f"DROP INDEX IF EXISTS ux_cash_movements_tenant_id_{column}")

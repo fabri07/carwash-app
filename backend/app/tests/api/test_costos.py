@@ -213,3 +213,30 @@ async def test_el_resultado_y_su_csv_por_http(client, cookies_a, lav):
         cookies=cookies_a,
     )
     assert largo.status_code == 422
+
+
+async def test_quien_ve_el_resultado_sin_ser_dueno_no_ve_retiros_ni_disponible(
+    client, cookies_a, db_session, tenant_a, lav
+):
+    encargado = await _empleado(db_session, tenant_a, "Encargado", {Permission.REPORTES_VER})
+    await client.post(
+        "/v1/withdrawals",
+        json={
+            "withdrawal_date": HOY,
+            "concept": "Retiro",
+            "amount_cents": 100_000,
+            "payment_method_id": str(lav.efectivo),
+        },
+        cookies=cookies_a,
+        headers=_k(),
+    )
+    params = {"from": HOY, "to": HOY}
+    dueno = (await client.get("/v1/cash/result", params=params, cookies=cookies_a)).json()
+    assert dueno["withdrawals_cents"] == 100_000 and dueno["available_cents"] == -100_000
+    visto = (await client.get("/v1/cash/result", params=params, cookies=encargado)).json()
+    assert visto["withdrawals_cents"] is None and visto["available_cents"] is None
+    assert visto["operating_result_cents"] == dueno["operating_result_cents"]
+    csv = await client.get("/v1/cash/result/export.csv", params=params, cookies=encargado)
+    assert "retiros_del_dueno" not in csv.text and "dinero_disponible" not in csv.text
+    csv_dueno = await client.get("/v1/cash/result/export.csv", params=params, cookies=cookies_a)
+    assert "retiros_del_dueno" in csv_dueno.text
