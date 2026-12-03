@@ -12,10 +12,14 @@ import type { PermissionCode } from "@/types/api";
  */
 export function Guard({
   permission,
+  ownerOnly = false,
   title,
   children,
 }: {
-  permission: PermissionCode;
+  /** Permiso que pide la pantalla (el dueño los tiene todos). */
+  permission?: PermissionCode;
+  /** Pantalla solo del dueño (F4 Y5): ningún permiso la habilita a otro. */
+  ownerOnly?: boolean;
   title: string;
   children: React.ReactNode;
 }) {
@@ -23,7 +27,8 @@ export function Guard({
   const loaded = usePermissionsLoaded();
   const isOwner = useIsOwner();
   if (!isOwner && !loaded) return <p className="text-sm text-muted-foreground">Cargando…</p>;
-  if (!can(permission)) {
+  const allowed = ownerOnly ? isOwner : permission === undefined || can(permission);
+  if (!allowed) {
     return (
       <section className="rounded-xl border bg-card">
         <EmptyState

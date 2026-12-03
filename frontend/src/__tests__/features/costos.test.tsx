@@ -1,0 +1,296 @@
+/**
+ * 7B.2 — Pantallas de costos: /gastos (gasto y retiro), /empleados («Personal», solo dueño) y /resumen
+ * (FASE-7B-CONTRATO §2, §3, §5, §7). Sin permiso no se ve un error: se ve «No tenés acceso…».
+ */
+import { render, screen, waitFor } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import userEvent from "@testing-library/user-event";
+import { AxiosError } from "axios";
+
+import { EmpleadosPageClient } from "@/features/empleados/EmpleadosPageClient";
+import * as staffService from "@/features/empleados/service";
+import { GastosPageClient } from "@/features/gastos/GastosPageClient";
+import * as gastosService from "@/features/gastos/service";
+import { ResumenPageClient } from "@/features/resumen/ResumenPageClient";
+import * as resumenService from "@/features/resumen/service";
+import { getSettings, paymentMethodsApi } from "@/services/config.service";
+import { useAuthStore } from "@/stores/authStore";
+import { useOfflineQueueStore } from "@/stores/offlineQueueStore";
+import type { PaymentMethod, PermissionCode } from "@/types/api";
+
+jest.mock("next/navigation", () => ({
+  useRouter: () => ({ push: jest.fn(), replace: jest.fn() }),
+  useSearchParams: () => new URLSearchParams(),
+}));
+jest.mock("@/features/gastos/service");
+jest.mock("@/features/empleados/service");
+jest.mock("@/features/resumen/service");
+jest.mock("@/features/caja/service");
+jest.mock("@/features/operacion/service");
+jest.mock("@/services/catalog.service", () => ({ servicesApi: { list: jest.fn() } }));
+jest.mock("@/services/config.service", () => ({
+  getSettings: jest.fn(),
+  resourcesApi: { list: jest.fn() },
+  paymentMethodsApi: { list: jest.fn() },
+  vehicleSizesApi: { list: jest.fn() },
+}));
+
+jest.setTimeout(30_000);
+
+const gastos = gastosService as jest.Mocked<typeof gastosService>;
+const staff = staffService as jest.Mocked<typeof staffService>;
+const resumen = resumenService as jest.Mocked<typeof resumenService>;
+
+const page = <T,>(items: T[]) => ({ items, total: items.length, limit: 200, offset: 0 });
+const method = (id: string, label: string, forExpense: boolean): PaymentMethod =>
+  ({
+    id,
+    code: label.toUpperCase(),
+    label,
+    for_income: true,
+    for_expense: forExpense,
+    commission_bps: 0,
+    settlement_account: null,
+    tenant_id: "t1",
+    created_at: "2026-11-05T00:00:00Z",
+    updated_at: "2026-11-05T00:00:00Z",
+  }) as PaymentMethod;
+
+const owner = {
+  id: "u1",
+  email: "dueno@example.com",
+  username: null,
+  role: "OWNER" as const,
+  tenant_id: "t1",
+  permission_profile_id: null,
+};
+function asStaff(permissions: PermissionCode[]) {
+  useAuthStore.setState({
+    user: { ...owner, id: "u2", role: "STAFF" },
+    permissions,
+    permissionsLoaded: true,
+  });
+}
+function renderUi(ui: React.ReactElement) {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(<QueryClientProvider client={qc}>{ui}</QueryClientProvider>);
+}
+
+// Radix (checkbox, dialog) usa APIs que jsdom no trae.
+beforeAll(() => {
+  Element.prototype.hasPointerCapture = () => false;
+  Element.prototype.releasePointerCapture = () => undefined;
+  Element.prototype.setPointerCapture = () => undefined;
+  global.ResizeObserver = class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  };
+});
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  useOfflineQueueStore.setState({ items: [], failed: [] });
+  useAuthStore.setState({ user: owner, permissions: [], permissionsLoaded: true });
+  (getSettings as jest.Mock).mockResolvedValue({ timezone: "America/Argentina/Cordoba" });
+  (paymentMethodsApi.list as jest.Mock).mockResolvedValue(
+    page([method("m1", "Efectivo", true), method("m2", "Tarjeta", false)]),
+  );
+  gastos.listExpenses.mockResolvedValue(page([]) as never);
+  gastos.listWithdrawals.mockResolvedValue(page([]) as never);
+  gastos.listExpenseCategories.mockResolvedValue(page([{ category: "Insumos", uses: 3 }]) as never);
+  staff.listEmployees.mockResolvedValue(
+    page([{ id: "e1", name: "Ana", active: true, notes: null, user_id: null }]) as never,
+  );
+  staff.listStaffPayments.mockResolvedValue(page([]) as never);
+});
+
+describe("sin permiso: pantalla amable, nunca un error", () => {
+  it("/gastos sin GASTOS_REGISTRAR muestra «No tenés acceso» y no pide nada", async () => {
+    asStaff(["CAJA_VER"]);
+    renderUi(<GastosPageClient />);
+    expect(await screen.findByText("No tenés acceso a los gastos")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(gastos.listExpenses).not.toHaveBeenCalled();
+  });
+
+  it("/empleados es solo del dueño: ni con todos los permisos entra un empleado", async () => {
+    asStaff(["GASTOS_REGISTRAR", "REPORTES_VER", "CAJA_VER"]);
+    renderUi(<EmpleadosPageClient />);
+    expect(
+      await screen.findByText("No tenés acceso a la pantalla de Personal"),
+    ).toBeInTheDocument();
+    expect(staff.listEmployees).not.toHaveBeenCalled();
+  });
+
+  it("/resumen sin REPORTES_VER muestra «No tenés acceso»", async () => {
+    asStaff(["GASTOS_REGISTRAR"]);
+    renderUi(<ResumenPageClient />);
+    expect(await screen.findByText("No tenés acceso a la pantalla de Resumen")).toBeInTheDocument();
+    expect(resumen.getResult).not.toHaveBeenCalled();
+  });
+});
+
+describe("/gastos", () => {
+  it("sin ningún medio con egresos explica qué activar y enlaza a Configuración", async () => {
+    (paymentMethodsApi.list as jest.Mock).mockResolvedValue(page([method("m2", "Tarjeta", false)]));
+    renderUi(<GastosPageClient />);
+    const link = await screen.findByRole("link", { name: /Medios de pago/ });
+    expect(link).toHaveAttribute("href", "/configuracion");
+    expect(screen.queryByRole("button", { name: "Guardar gasto" })).not.toBeInTheDocument();
+  });
+
+  it("carga un gasto con importe argentino, en centavos y con su Idempotency-Key", async () => {
+    gastos.createExpense.mockResolvedValue({ id: "x1" } as never);
+    renderUi(<GastosPageClient />);
+    await userEvent.type(await screen.findByLabelText("Categoría"), "Insumos");
+    await userEvent.type(screen.getByLabelText("Importe"), "1.500,50");
+    await userEvent.click(screen.getByRole("button", { name: "Guardar gasto" }));
+    await waitFor(() => expect(gastos.createExpense).toHaveBeenCalledTimes(1));
+    const [body, key] = gastos.createExpense.mock.calls[0]!;
+    expect(body).toMatchObject({
+      category: "Insumos",
+      amount_cents: 150050,
+      payment_method_id: "m1",
+    });
+    expect(typeof key).toBe("string");
+    expect(await screen.findByText("Gasto guardado.")).toBeInTheDocument();
+  });
+
+  it("sin señal el gasto queda en la cola y se avisa; con la misma clave, no se duplica", async () => {
+    gastos.createExpense.mockRejectedValue(new AxiosError("Network Error", "ERR_NETWORK"));
+    renderUi(<GastosPageClient />);
+    await userEvent.type(await screen.findByLabelText("Categoría"), "Insumos");
+    await userEvent.type(screen.getByLabelText("Importe"), "2.000");
+    await userEvent.click(screen.getByRole("button", { name: "Guardar gasto" }));
+    expect(await screen.findByText(/Sin señal: el gasto quedó guardado/)).toBeInTheDocument();
+    const queued = useOfflineQueueStore.getState().items;
+    expect(queued).toHaveLength(1);
+    expect(queued[0]!.kind).toBe("gastos.alta");
+  });
+
+  it("no deja guardar un importe en cero y lo dice", async () => {
+    renderUi(<GastosPageClient />);
+    await userEvent.type(await screen.findByLabelText("Categoría"), "Insumos");
+    await userEvent.type(screen.getByLabelText("Importe"), "0");
+    await userEvent.click(screen.getByRole("button", { name: "Guardar gasto" }));
+    expect(await screen.findByText(/importe mayor a cero/)).toBeInTheDocument();
+    expect(gastos.createExpense).not.toHaveBeenCalled();
+  });
+
+  it("el retiro y su pestaña son solo del dueño", async () => {
+    asStaff(["GASTOS_REGISTRAR"]);
+    const { unmount } = renderUi(<GastosPageClient />);
+    await screen.findByRole("button", { name: "Guardar gasto" });
+    expect(screen.queryByRole("tab", { name: "Retiros del dueño" })).not.toBeInTheDocument();
+    unmount();
+
+    useAuthStore.setState({ user: owner, permissions: [], permissionsLoaded: true });
+    renderUi(<GastosPageClient />);
+    await userEvent.click(await screen.findByRole("tab", { name: "Retiros del dueño" }));
+    expect(await screen.findByRole("button", { name: "Guardar retiro" })).toBeInTheDocument();
+    expect(screen.getByText(/no cambia el resultado operativo/)).toBeInTheDocument();
+  });
+
+  it("anular un gasto pide el motivo", async () => {
+    gastos.listExpenses.mockResolvedValue(
+      page([
+        {
+          id: "x1",
+          expense_date: "2026-12-01",
+          category: "Insumos",
+          description: null,
+          amount_cents: 500000,
+          payment_method_id: "m1",
+          payment_method_label: "Efectivo",
+          notes: null,
+          voided: false,
+        },
+      ]) as never,
+    );
+    gastos.voidExpense.mockResolvedValue({} as never);
+    renderUi(<GastosPageClient />);
+    await userEvent.click(await screen.findByRole("button", { name: "Anular" }));
+    await userEvent.type(await screen.findByLabelText("Motivo"), "me equivoqué de monto");
+    await userEvent.click(screen.getByRole("button", { name: "Anular", hidden: false }));
+    await waitFor(() =>
+      expect(gastos.voidExpense).toHaveBeenCalledWith("x1", "me equivoqué de monto"),
+    );
+  });
+});
+
+describe("/empleados (Personal)", () => {
+  it("un pago pendiente se marca pagado eligiendo el medio y la fecha", async () => {
+    staff.listStaffPayments.mockResolvedValue(
+      page([
+        {
+          id: "p1",
+          employee_id: "e1",
+          employee_name: "Ana",
+          amount_cents: 800000,
+          period_from: "2026-11-24",
+          period_to: "2026-11-30",
+          modality: "POR_DIA",
+          is_tip_share: false,
+          notes: null,
+          paid_at: null,
+          payment_method_id: null,
+          status: "PENDIENTE",
+          voided: false,
+        },
+      ]) as never,
+    );
+    staff.payStaffPayment.mockResolvedValue({} as never);
+    renderUi(<EmpleadosPageClient />);
+    await userEvent.click(await screen.findByRole("button", { name: "Marcar pagado" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Confirmar pago" }));
+    await waitFor(() => expect(staff.payStaffPayment).toHaveBeenCalledTimes(1));
+    const [id, body, key] = staff.payStaffPayment.mock.calls[0]!;
+    expect(id).toBe("p1");
+    expect(body.payment_method_id).toBe("m1");
+    expect(typeof key).toBe("string");
+  });
+
+  it("aclara que no es lo mismo que Configuración → Equipo", async () => {
+    renderUi(<EmpleadosPageClient />);
+    expect(await screen.findByText(/Configuración → Equipo/)).toBeInTheDocument();
+  });
+});
+
+describe("/resumen", () => {
+  const result = {
+    date_from: "2026-12-01",
+    date_to: "2026-12-02",
+    timezone: "America/Argentina/Cordoba",
+    collected_cents: 1_000_000,
+    tips_cents: 100_000,
+    income_cents: 1_100_000,
+    commissions_cents: 20_000,
+    expenses_cents: 300_000,
+    staff_paid_cents: 200_000,
+    operating_result_cents: 580_000,
+    withdrawals_cents: 100_000,
+    available_cents: 480_000,
+    invoiced_cents: 1_200_000,
+    staff_pending_cents: 50_000,
+    expenses_by_category: [{ category: "Insumos", amount_cents: 300_000, count: 2 }],
+  };
+
+  it("muestra la cuenta completa y los retiros solo restan del disponible", async () => {
+    resumen.getResult.mockResolvedValue(result);
+    renderUi(<ResumenPageClient />);
+    expect(await screen.findByText("$ 5.800,00")).toBeInTheDocument(); // resultado operativo
+    expect(screen.getByText("$ 4.800,00")).toBeInTheDocument(); // dinero disponible
+    expect(screen.getByText("Insumos")).toBeInTheDocument();
+    expect(screen.getByText(/pagos al personal pendientes \$ 500,00/)).toBeInTheDocument();
+  });
+
+  it("un rango de más de 366 días se avisa y no se pide", async () => {
+    renderUi(<ResumenPageClient />);
+    const desde = await screen.findByLabelText("Desde");
+    await userEvent.clear(desde);
+    await userEvent.type(desde, "2024-01-01");
+    expect(await screen.findByText(/no puede pasar de 366 días/)).toBeInTheDocument();
+    expect(resumen.getResult).not.toHaveBeenCalledWith("2024-01-01", expect.anything());
+  });
+});

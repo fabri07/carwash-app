@@ -165,6 +165,8 @@ const tipsBag = (over: Partial<TipsBag> = {}): TipsBag =>
     gross_cents: 100_000,
     commission_cents: 2_000,
     net_cents: 98_000,
+    distributed_cents: 30_000,
+    undistributed_cents: 68_000,
     truncated: false,
     by_method: [
       {
