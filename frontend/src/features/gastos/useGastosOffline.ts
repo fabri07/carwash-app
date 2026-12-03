@@ -24,7 +24,7 @@ export const GASTO_ALTA = "gastos.alta";
 /** Error de cada envío, por la identidad del payload (no viaja ni se guarda nada extra). */
 const errors = new WeakMap<object, unknown>();
 
-function handlers(): OfflineHandlers {
+export function gastosHandlers(): OfflineHandlers {
   return {
     [GASTO_ALTA]: {
       post: async (raw, key) => {
@@ -45,7 +45,7 @@ function handlers(): OfflineHandlers {
  * pantallas montadas, y un gasto encolado tiene que salir al volver la señal desde cualquier pantalla.
  */
 export function useGastosOfflineSync(): void {
-  const h = useMemo(handlers, []);
+  const h = useMemo(gastosHandlers, []);
   useOfflineSubmit({ handlers: h, autoSync: true });
 }
 
@@ -55,7 +55,7 @@ export type ExpenseOutcome =
 /** `send(body, dedupeKey)` guarda el gasto (o lo encola sin señal) y resuelve con lo que pasó. */
 export function useExpenseSend() {
   const qc = useQueryClient();
-  const h = useMemo(handlers, []);
+  const h = useMemo(gastosHandlers, []);
   const { submit } = useOfflineSubmit({ handlers: h });
   return useCallback(
     (body: ExpenseBody, dedupeKey: string): Promise<ExpenseOutcome> =>

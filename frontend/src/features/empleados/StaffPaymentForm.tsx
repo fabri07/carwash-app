@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 
@@ -71,6 +71,12 @@ export function StaffPaymentForm({
     await onSaved();
   });
 
+  // El valor por defecto es el primero de la lista y se fija cuando ésta llega (no en pleno render).
+  const first = employees[0]?.id ?? "";
+  useEffect(() => {
+    if (first && !form.getValues("employee_id")) form.setValue("employee_id", first);
+  }, [first, form]);
+
   if (employees.length === 0) {
     return (
       <div className="rounded-xl border bg-card p-4">
@@ -79,7 +85,6 @@ export function StaffPaymentForm({
       </div>
     );
   }
-  if (form.getValues("employee_id") === "") form.setValue("employee_id", employees[0]!.id);
 
   return (
     <Form {...form}>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -66,6 +66,12 @@ export function ExpenseForm({ today, methods }: { today: string; methods: Method
     form.reset({ ...form.getValues(), category: "", description: "", amount: null });
   });
 
+  // El valor por defecto es el primero de la lista y se fija cuando ésta llega (no en pleno render).
+  const first = apt[0]?.id ?? "";
+  useEffect(() => {
+    if (first && !form.getValues("payment_method_id")) form.setValue("payment_method_id", first);
+  }, [first, form]);
+
   if (methods.length > 0 && apt.length === 0) {
     return (
       <p role="status" className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm">
@@ -76,10 +82,6 @@ export function ExpenseForm({ today, methods }: { today: string; methods: Method
         para poder cargar gastos.
       </p>
     );
-  }
-  // El medio por defecto es el primero apto: se fija al cargarse la lista.
-  if (apt.length > 0 && form.getValues("payment_method_id") === "") {
-    form.setValue("payment_method_id", apt[0]!.id);
   }
 
   return (

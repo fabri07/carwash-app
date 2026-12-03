@@ -55,8 +55,8 @@ export function TipsBagPanel({
             </div>
           </dl>
           <p className="text-sm text-muted-foreground">
-            Repartido al personal: {formatARS(tips.data.distributed_cents)} · Sin repartir:{" "}
-            {formatARS(tips.data.undistributed_cents)}
+            Repartido (o cargado como pendiente): {formatARS(tips.data.distributed_cents)} · Sin
+            repartir: {formatARS(tips.data.undistributed_cents)}
           </p>
           {tips.data.truncated && (
             <p role="status" className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm">

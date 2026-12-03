@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQueryClient } from "@tanstack/react-query";
@@ -58,15 +58,18 @@ export function WithdrawalForm({ today, methods }: { today: string; methods: Met
     ]);
   });
 
+  // El valor por defecto es el primero de la lista y se fija cuando ésta llega (no en pleno render).
+  const first = apt[0]?.id ?? "";
+  useEffect(() => {
+    if (first && !form.getValues("payment_method_id")) form.setValue("payment_method_id", first);
+  }, [first, form]);
+
   if (methods.length > 0 && apt.length === 0) {
     return (
       <p role="status" className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm">
         Ningún medio de pago permite egresos: activalo en Configuración → Medios de pago.
       </p>
     );
-  }
-  if (apt.length > 0 && form.getValues("payment_method_id") === "") {
-    form.setValue("payment_method_id", apt[0]!.id);
   }
 
   return (

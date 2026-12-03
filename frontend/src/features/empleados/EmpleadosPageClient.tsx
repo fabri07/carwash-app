@@ -176,6 +176,7 @@ function Personal() {
 
       {paying && (
         <PayDialog
+          key={paying.id}
           payment={paying}
           today={today}
           methods={(methods.data?.items ?? [])
