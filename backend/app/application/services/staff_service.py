@@ -10,6 +10,7 @@ período (R8).
 import uuid
 from dataclasses import dataclass
 from datetime import date
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import select
 
@@ -135,6 +136,8 @@ class EmployeeService(ServiceBase):
         try:
             async with guarded_savepoint(self._session, _EMPLOYEE_NAME):
                 if "name" in changes:
+                    if changes["name"] is None:
+                        raise GuardFailedError("the name cannot be empty")
                     cleaned = clean_text(
                         str(changes["name"]), field="name", maximum=NAME_MAX, required=True
                     )
@@ -198,6 +201,7 @@ class StaffPaymentService(ServiceBase):
                 or previous.period_to != period_to
                 or previous.modality != modality
                 or previous.is_tip_share != is_tip_share
+                or previous.notes != cleaned_notes
             ):
                 raise IdempotencyKeyReusedError(key)
             return previous
@@ -268,6 +272,13 @@ class StaffPaymentService(ServiceBase):
         )
         return StaffPaymentPage([StaffPaymentRow(p, name) for p, name in rows], total)
 
+    async def row(self, payment_id: uuid.UUID) -> StaffPaymentRow:
+        await self._enter()
+        found = await StaffPaymentRepository(self._session).row_of(self._tenant_id, payment_id)
+        if found is None:
+            raise NotFoundError("staff_payments", payment_id)
+        return StaffPaymentRow(*found)
+
     async def pay(
         self,
         payment_id: uuid.UUID,
@@ -289,7 +300,10 @@ class StaffPaymentService(ServiceBase):
             # La misma clave sobre este mismo pago es un reenvío (la cola offline); sobre otra
             # operación del libro no lo es.
             if previous.staff_payment_id == payment.id and previous.voided_at is None:
-                return payment
+                tz = await tenant_timezone(self._session, self._tenant_id)
+                same_day = previous.occurred_at.astimezone(ZoneInfo(tz)).date() == paid_on
+                if previous.payment_method_id == payment_method_id and same_day:
+                    return payment
             raise IdempotencyKeyReusedError(key)
         if payment.status == StaffPaymentStatus.PAGADO:
             raise StaffPaymentAlreadyPaidError("the payment was already paid")

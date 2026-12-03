@@ -120,16 +120,7 @@ async def create_expense(
             idempotency_key=idempotency_key,
         )
     )
-    page = await guard_costs(
-        service.page(
-            expense.expense_date,
-            expense.expense_date,
-            category=expense.category,
-            limit=200,
-            offset=0,
-        )
-    )
-    row = next(r for r in page.rows if r.expense.id == expense.id)
+    row = await guard_costs(service.row(expense.id))
     return ExpenseResponse.of(row)
 
 
@@ -225,24 +216,14 @@ async def void_expense(
     """Corregir un gasto = anularlo (con motivo) y cargar otro. Su movimiento de caja se anula."""
     service = ExpenseService(session, user.tenant_id, user.id)
     expense = await guard_costs(service.void(id, reason=body.reason))
-    page = await guard_costs(
-        service.page(
-            expense.expense_date,
-            expense.expense_date,
-            category=expense.category,
-            limit=200,
-            offset=0,
-        )
-    )
-    return ExpenseResponse.of(next(r for r in page.rows if r.expense.id == expense.id))
+    return ExpenseResponse.of(await guard_costs(service.row(expense.id)))
 
 
 # ── /withdrawals ──────────────────────────────────────────────────────────────
 
 
 async def _withdrawal_row(service: WithdrawalService, withdrawal_id: uuid.UUID, day: Any) -> Any:
-    page = await guard_costs(service.page(day, day, limit=200, offset=0))
-    return next(r for r in page.rows if r.withdrawal.id == withdrawal_id)
+    return await guard_costs(service.row(withdrawal_id))
 
 
 @withdrawals.post(
@@ -370,10 +351,7 @@ async def deactivate_employee(
 async def _payment_row(
     service: StaffPaymentService, payment_id: uuid.UUID, employee_id: uuid.UUID
 ) -> StaffPaymentResponse:
-    page = await guard_costs(
-        service.page(employee_id=employee_id, status=None, limit=200, offset=0)
-    )
-    return StaffPaymentResponse.of(next(r for r in page.rows if r.payment.id == payment_id))
+    return StaffPaymentResponse.of(await guard_costs(service.row(payment_id)))
 
 
 @staff_payments.post(

@@ -363,8 +363,24 @@ async def test_la_bolsa_informa_lo_repartido_y_lo_que_queda(lav):
     await _venta_con_propina(lav)
     persona = await _persona(lav)
     pago = await _pago(lav, persona, 60_000, reparto=True)
-    assert (await lav.caja.tips(DIA, DIA)).distributed_cents == 0  # pendiente: no cuenta
+    # Pendiente ya está comprometido: misma definición que el tope de reparto (R8).
+    assert (await lav.caja.tips(DIA, DIA)).distributed_cents == 60_000
     await _pagar(lav, pago)
+    bolsa = await lav.caja.tips(DIA, DIA)
+    assert bolsa.distributed_cents == 60_000
+    assert bolsa.undistributed_cents == NETO_PROPINAS - 60_000
+
+
+async def test_la_bolsa_ve_un_reparto_pagado_despues_del_periodo(lav):
+    await _venta_con_propina(lav)
+    persona = await _persona(lav)
+    pago = await _pago(lav, persona, 60_000, reparto=True)
+    await lav.pagos_personal.pay(
+        pago.id,
+        payment_method_id=lav.efectivo,
+        paid_on=DIA + timedelta(days=1),
+        idempotency_key=_k(),
+    )
     bolsa = await lav.caja.tips(DIA, DIA)
     assert bolsa.distributed_cents == 60_000
     assert bolsa.undistributed_cents == NETO_PROPINAS - 60_000
@@ -394,3 +410,9 @@ async def test_un_gasto_del_dia_cae_en_ese_dia_local_en_caja_y_en_resultado(lav)
     assert (await lav.resultado.result(antes, antes)).expenses_cents == 0
     assert (await lav.resultado.result(despues, despues)).expenses_cents == 0
     assert T.date() == DIA
+
+
+async def test_renombrar_con_nombre_nulo_se_rechaza(lav):
+    persona = await _persona(lav)
+    with pytest.raises(GuardFailedError):
+        await lav.personal.update(persona.id, {"name": None})
