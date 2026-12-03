@@ -31,6 +31,9 @@ CASH_MOVEMENT_KIND_ENUM = "cash_movement_kind"
 SERVICE_BOOKING_MODE_ENUM = "service_booking_mode"
 #: F6 (FASE-6-CONTRATO §2). Lo crea la migración 0011.
 JOB_ENTRY_MODE_ENUM = "job_entry_mode"
+#: F7B (FASE-7B-CONTRATO §1). Los crea la migración 0015.
+STAFF_PAYMENT_STATUS_ENUM = "staff_payment_status"
+STAFF_PAYMENT_MODALITY_ENUM = "staff_payment_modality"
 
 
 class PricingMode(StrEnum):
@@ -203,10 +206,29 @@ class CashDirection(StrEnum):
 
 
 class CashMovementKind(StrEnum):
-    """Extensible: F7B agrega gastos, retiros y pagos a empleados por migración."""
+    """Extensible por migración. F7B (0015) suma los tres egresos que no nacen de un `payments`."""
 
     COBRO = "COBRO"
     DEVOLUCION = "DEVOLUCION"
     AJUSTE = "AJUSTE"
     #: F7: lo crea la migración 0012.
     PROPINA = "PROPINA"
+    #: F7B (D7B-1): lo que sale del negocio, siempre una `SALIDA` con su propio origen. 0015.
+    GASTO = "GASTO"
+    RETIRO = "RETIRO"
+    PAGO_EMPLEADO = "PAGO_EMPLEADO"
+
+
+class StaffPaymentStatus(StrEnum):
+    """Estado de flujo del pago al personal (no de existencia: eso es `void_reason`, ADR-0003)."""
+
+    PENDIENTE = "PENDIENTE"
+    PAGADO = "PAGADO"
+
+
+class StaffPaymentModality(StrEnum):
+    """Informativa (D7B-7): el importe se carga a mano, no se calcula."""
+
+    POR_HORA = "POR_HORA"
+    POR_DIA = "POR_DIA"
+    PORCENTAJE_POR_VEHICULO = "PORCENTAJE_POR_VEHICULO"

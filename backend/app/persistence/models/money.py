@@ -24,6 +24,7 @@ from app.persistence.db.base import PGTEXTARRAY, TenantScopedModel
 from app.persistence.models._constraints import (
     check,
     parent_key,
+    pg_check,
     pg_enum,
     tenant_fk,
     tenant_index,
@@ -35,6 +36,18 @@ from app.persistence.models._constraints import (
 PAYMENTS_IDEMPOTENCY_UNIQUE = "uq_payments_tenant_id_idempotency_key"
 CASH_MOVEMENTS_IDEMPOTENCY_UNIQUE = "uq_cash_movements_tenant_id_idempotency_key"
 CASH_CLOSINGS_IDEMPOTENCY_UNIQUE = "uq_cash_closings_tenant_id_idempotency_key"
+
+#: A lo sumo un origen, y cada tipo de egreso exige el suyo (y solo el suyo). `kind::text` para no
+#: usar un valor nuevo del enum en la misma transacción que lo agrega (como la 0012).
+ORIGEN_COHERENTE_SQL = (
+    "num_nonnulls(payment_id, expense_id, withdrawal_id, staff_payment_id) <= 1 "
+    "AND (kind::text <> 'GASTO' OR expense_id IS NOT NULL) "
+    "AND (kind::text <> 'RETIRO' OR withdrawal_id IS NOT NULL) "
+    "AND (kind::text <> 'PAGO_EMPLEADO' OR staff_payment_id IS NOT NULL) "
+    "AND (expense_id IS NULL OR kind::text = 'GASTO') "
+    "AND (withdrawal_id IS NULL OR kind::text = 'RETIRO') "
+    "AND (staff_payment_id IS NULL OR kind::text = 'PAGO_EMPLEADO')"
+)
 
 
 class Payment(TenantScopedModel):
@@ -105,8 +118,20 @@ class CashMovement(TenantScopedModel):
         tenant_index("cash_movements", "actor_user_id"),
         # Un movimiento vivo por pago.
         unique_alive("cash_movements", "payment_id", where="payment_id IS NOT NULL"),
+        # F7B: los egresos nacen de su propio registro, no de un `payments`. Un movimiento vivo
+        # por origen (R2) y los nombres de FK entran en 63 caracteres (de ahí `staff_payment_id`).
+        tenant_fk("expense_id", "expenses"),
+        tenant_fk("withdrawal_id", "withdrawals"),
+        tenant_fk("staff_payment_id", "staff_payments"),
+        tenant_index("cash_movements", "expense_id"),
+        tenant_index("cash_movements", "withdrawal_id"),
+        tenant_index("cash_movements", "staff_payment_id"),
+        unique_alive("cash_movements", "expense_id", where="expense_id IS NOT NULL"),
+        unique_alive("cash_movements", "withdrawal_id", where="withdrawal_id IS NOT NULL"),
+        unique_alive("cash_movements", "staff_payment_id", where="staff_payment_id IS NOT NULL"),
         UniqueConstraint("tenant_id", "idempotency_key"),
         check("amount_cents > 0", "importe_positivo"),
+        pg_check(ORIGEN_COHERENTE_SQL, "origen_coherente"),
     )
 
     direction: Mapped[CashDirection] = mapped_column(
@@ -118,6 +143,10 @@ class CashMovement(TenantScopedModel):
     amount_cents: Mapped[int] = mapped_column(BigInteger, nullable=False)
     payment_method_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
     payment_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
+    #: F7B: el origen de un egreso. A lo sumo uno de los cuatro (con `payment_id`) está cargado.
+    expense_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
+    withdrawal_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
+    staff_payment_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
     occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     actor_user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
     idempotency_key: Mapped[str] = mapped_column(Text, nullable=False)

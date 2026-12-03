@@ -38,8 +38,9 @@ from app.persistence.models.money import (
     Payment,
 )
 from app.persistence.models.tenant import Tenant
-from app.persistence.repositories.cash import CashRepository, DebtRow
+from app.persistence.repositories.cash import BreakdownRow, CashRepository, DebtRow
 from app.persistence.repositories.catalog import PaymentMethodRepository
+from app.persistence.repositories.costs import StaffPaymentRepository
 from app.persistence.repositories.inbox import InboxBookingRepository
 from app.utils.datetime_utils import utcnow
 
@@ -123,6 +124,36 @@ class DaySummary:
 
 
 @dataclass(frozen=True, slots=True)
+class PeriodTotals:
+    """Lo que entra, por la **única** definición de §5.1: la usan el resumen del día y el resultado
+    de la F7B, así no pueden divergir (R3/R4)."""
+
+    collected_cents: int
+    tips_cents: int
+    commissions_cents: int
+    #: Informativa (D7-4): la comisión de las devoluciones no entra al neto.
+    refund_commission_cents: int
+    #: Σ entradas − Σ salidas de todos los movimientos vivos (incluye los egresos de la F7B).
+    cash_cents: int
+
+
+def period_totals(rows: list[BreakdownRow]) -> PeriodTotals:
+    collected = tips = commissions = refund_commission = cash = 0
+    for r in rows:
+        cash += r.amount_cents if r.direction == CashDirection.ENTRADA else -r.amount_cents
+        if r.payment_kind in _COLLECTED:
+            collected += r.amount_cents
+        elif r.payment_kind == PaymentKind.DEVOLUCION:
+            collected -= r.amount_cents
+            refund_commission += r.commission_cents
+        elif r.payment_kind == PaymentKind.PROPINA:
+            tips += r.amount_cents
+        if r.payment_kind in _COMMISSIONED:
+            commissions += r.commission_cents
+    return PeriodTotals(collected, tips, commissions, refund_commission, cash)
+
+
+@dataclass(frozen=True, slots=True)
 class LedgerRow:
     movement: CashMovement
     payment: Payment | None
@@ -157,10 +188,17 @@ class TipsBag:
     by_method: list[TipMethod]
     lines: list[TipLine]
     truncated: bool
+    #: F7B (D7B-6): lo que el dueño ya repartió, como pagos al personal con `is_tip_share` ya
+    #: pagados en el período.
+    distributed_cents: int = 0
 
     @property
     def net_cents(self) -> int:
         return self.gross_cents - self.commission_cents
+
+    @property
+    def undistributed_cents(self) -> int:
+        return self.net_cents - self.distributed_cents
 
 
 @dataclass(frozen=True, slots=True)
@@ -213,24 +251,14 @@ class CashService(ServiceBase):
         repo = CashRepository(self._session)
         rows = await repo.breakdown(self._tenant_id, start, end)
 
-        collected = tips = commissions = refund_commission = cash = 0
+        totals = period_totals(rows)
         entries: dict[uuid.UUID, int] = {}
         exits: dict[uuid.UUID, int] = {}
         method_commission: dict[uuid.UUID, int] = {}
         for r in rows:
-            signed = r.amount_cents if r.direction == CashDirection.ENTRADA else -r.amount_cents
-            cash += signed
             bucket = entries if r.direction == CashDirection.ENTRADA else exits
             bucket[r.payment_method_id] = bucket.get(r.payment_method_id, 0) + r.amount_cents
-            if r.payment_kind in _COLLECTED:
-                collected += r.amount_cents
-            elif r.payment_kind == PaymentKind.DEVOLUCION:
-                collected -= r.amount_cents
-                refund_commission += r.commission_cents
-            elif r.payment_kind == PaymentKind.PROPINA:
-                tips += r.amount_cents
             if r.payment_kind in _COMMISSIONED:
-                commissions += r.commission_cents
                 method_commission[r.payment_method_id] = (
                     method_commission.get(r.payment_method_id, 0) + r.commission_cents
                 )
@@ -260,11 +288,11 @@ class CashService(ServiceBase):
             timezone=tenant.timezone,
             invoiced_cents=invoiced,
             invoiced_jobs=invoiced_jobs,
-            collected_cents=collected,
-            tips_cents=tips,
-            commissions_cents=commissions,
-            refund_commission_cents=refund_commission,
-            cash_cents=cash,
+            collected_cents=totals.collected_cents,
+            tips_cents=totals.tips_cents,
+            commissions_cents=totals.commissions_cents,
+            refund_commission_cents=totals.refund_commission_cents,
+            cash_cents=totals.cash_cents,
             pending_cents=debt.total_cents,
             pending_generated_cents=debt.generated_cents,
             debtors=debt.count,
@@ -384,6 +412,9 @@ class CashService(ServiceBase):
             by_method=by_method,
             lines=lines,
             truncated=truncated,
+            distributed_cents=await StaffPaymentRepository(self._session).tips_distributed(
+                self._tenant_id, start, end
+            ),
         )
 
     async def _jobs_of(self, ids: list[uuid.UUID]) -> dict[uuid.UUID, Job]:

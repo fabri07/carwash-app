@@ -79,11 +79,13 @@ REPOS_BASE: list[type[BaseRepository[Any]]] = [
 #: `DayRepository`: solo lecturas de la agenda del día (F6), sin modelo propio.
 #: `CrmRepository`: consultas de clientes y vehículos (F7), agregados sin modelo propio.
 #: `CashRepository`: consultas de la caja (F7), agregados sin modelo propio.
+#: `EgressMovementRepository`: el movimiento de libro de cada egreso (F7B), por su origen.
 REPOS_SIN_BASE_CUBIERTOS = {
     "JobEventRepository",
     "DayRepository",
     "CrmRepository",
     "CashRepository",
+    "EgressMovementRepository",
 }
 #: Métodos del repositorio sin base que pasan por los tests genéricos de lectura.
 GENERICOS_SIN_BASE = {("JobEventRepository", "get_by_id"), ("JobEventRepository", "list_by_tenant")}
@@ -166,7 +168,29 @@ async def _poblar_en_sesion(session: AsyncSession, tenant_id: uuid.UUID) -> Lava
         "payment_key": receta["payments"]["idempotency_key"],
         "event_key": receta["job_events"]["idempotency_key"],
         "closing_key": receta["cash_closings"]["idempotency_key"],
+        "expense_key": receta["expenses"]["idempotency_key"],
+        "withdrawal_key": receta["withdrawals"]["idempotency_key"],
+        "staff_payment_key": receta["staff_payments"]["idempotency_key"],
+        "egress_key": f"salida-{ctx.tag}",
     }
+    # F7B: el movimiento de libro del gasto sembrado (una `SALIDA` con su propio origen).
+    movimientos = Base.metadata.tables["cash_movements"]
+    egreso = uuid.uuid4()
+    await session.execute(
+        insert(movimientos).values(
+            id=egreso,
+            tenant_id=tenant_id,
+            direction="SALIDA",
+            kind="GASTO",
+            amount_cents=receta["expenses"]["amount_cents"],
+            payment_method_id=ctx["payment_methods"],
+            expense_id=ctx["expenses"],
+            occurred_at=INICIO_TURNO - timedelta(days=1),
+            actor_user_id=ctx["users"],
+            idempotency_key=claves["egress_key"],
+        )
+    )
+    ctx.ids["egress_movement"] = egreso
     return Lavadero(tenant_id, dict(ctx.ids), claves, pago_sin_job)
 
 
@@ -554,6 +578,97 @@ async def _caja_algun_cierre(repo: Any, a: "Lavadero", t: uuid.UUID) -> list[Any
     return _solo_id(await repo.any_closing(t), a.ids["cash_closings"])
 
 
+_DIA_DESDE = _DESDE.date()
+_DIA_HASTA = _HASTA.date()
+
+
+async def _anular_lo_de_b(repo: Any, a: "Lavadero", t: uuid.UUID, *tablas: str) -> None:
+    """Los dos lavaderos siembran lo mismo: para que un total de B distinto de 0 sea una fuga y no
+    su propio dato, se anulan las filas de B de esas tablas (como `_caja_algun_cierre`)."""
+    if t == a.tenant_id:
+        return
+    for nombre in tablas:
+        tabla = Base.metadata.tables[nombre]
+        await repo._session.execute(
+            update(tabla)
+            .where(tabla.c.tenant_id == t)
+            .values(voided_at=datetime.now(UTC), void_reason=VoidReason.ERROR_DE_CARGA.value)
+        )
+
+
+async def _costos_pagina(
+    repo: Any, a: "Lavadero", t: uuid.UUID, tabla: str, **kw: Any
+) -> list[Any]:
+    filas, _total = await repo.page(t, limit=500, offset=0, **kw)
+    return [x[0] for x in filas if x[0].id == a.ids[tabla]]
+
+
+async def _gastos_pagina(repo: Any, a: "Lavadero", t: uuid.UUID) -> list[Any]:
+    return await _costos_pagina(
+        repo, a, t, "expenses", day_from=_DIA_DESDE, day_to=_DIA_HASTA, category=None
+    )
+
+
+async def _gastos_total(repo: Any, a: "Lavadero", t: uuid.UUID) -> list[Any]:
+    await _anular_lo_de_b(repo, a, t, "expenses")
+    total, _por_categoria = await repo.total(t, _DIA_DESDE, _DIA_HASTA)
+    return _solo_id(total, a.ids["expenses"])
+
+
+async def _gastos_categorias(repo: Any, a: "Lavadero", t: uuid.UUID) -> list[Any]:
+    await _anular_lo_de_b(repo, a, t, "expenses")
+    filas, _total = await repo.categories(t, limit=500, offset=0)
+    return _solo_id(filas, a.ids["expenses"])
+
+
+async def _retiros_pagina(repo: Any, a: "Lavadero", t: uuid.UUID) -> list[Any]:
+    return await _costos_pagina(repo, a, t, "withdrawals", day_from=_DIA_DESDE, day_to=_DIA_HASTA)
+
+
+async def _retiros_total(repo: Any, a: "Lavadero", t: uuid.UUID) -> list[Any]:
+    await _anular_lo_de_b(repo, a, t, "withdrawals")
+    return _solo_id(await repo.total(t, _DIA_DESDE, _DIA_HASTA), a.ids["withdrawals"])
+
+
+async def _personal_pagina(repo: Any, a: "Lavadero", t: uuid.UUID) -> list[Any]:
+    filas, _total = await repo.page(t, include_inactive=True, limit=500, offset=0)
+    return [e for e in filas if e.id == a.ids["employees"]]
+
+
+async def _pagos_pagina(repo: Any, a: "Lavadero", t: uuid.UUID) -> list[Any]:
+    return await _costos_pagina(
+        repo, a, t, "staff_payments", employee_id=a.ids["employees"], status=None
+    )
+
+
+async def _pagos_pagado(repo: Any, a: "Lavadero", t: uuid.UUID) -> list[Any]:
+    await _anular_lo_de_b(repo, a, t, "staff_payments")
+    return _solo_id(await repo.paid_total(t, _DESDE, _HASTA), a.ids["staff_payments"])
+
+
+async def _pagos_repartido(repo: Any, a: "Lavadero", t: uuid.UUID) -> list[Any]:
+    await _anular_lo_de_b(repo, a, t, "staff_payments")
+    return _solo_id(await repo.tips_distributed(t, _DESDE, _HASTA), a.ids["staff_payments"])
+
+
+async def _pagos_pendientes(repo: Any, a: "Lavadero", t: uuid.UUID) -> list[Any]:
+    """El pago sembrado está `PAGADO`: el de A pasa a `PENDIENTE` para tener algo que encontrar."""
+    if t == a.tenant_id:
+        pagos = Base.metadata.tables["staff_payments"]
+        await repo._session.execute(
+            update(pagos)
+            .where(pagos.c.id == a.ids["staff_payments"])
+            .values(status="PENDIENTE", paid_at=None, payment_method_id=None)
+        )
+    return _solo_id(await repo.pending_total(t), a.ids["staff_payments"])
+
+
+async def _pagos_reparto_comprometido(repo: Any, a: "Lavadero", t: uuid.UUID) -> list[Any]:
+    await _anular_lo_de_b(repo, a, t, "staff_payments")
+    comprometido = await repo.tip_shares_overlapping(t, _DIA_DESDE, _DIA_HASTA)
+    return _solo_id(comprometido, a.ids["staff_payments"])
+
+
 CASOS_PROPIOS: dict[tuple[str, str], Caso] = {
     ("BookingRepository", "lock_expired_holds"): lambda r, a, t: r.lock_expired_holds(
         a.ids["resources"], MUY_TARDE, t
@@ -638,6 +753,34 @@ CASOS_PROPIOS: dict[tuple[str, str], Caso] = {
     ("CashRepository", "closing_by_key"): lambda r, a, t: r.closing_by_key(
         t, a.claves["closing_key"]
     ),
+    # ── F7B · costos mínimos ──
+    ("ExpenseRepository", "by_key"): lambda r, a, t: r.by_key(t, a.claves["expense_key"]),
+    ("ExpenseRepository", "any_for_update"): lambda r, a, t: r.any_for_update(t, a.ids["expenses"]),
+    ("ExpenseRepository", "page"): _gastos_pagina,
+    ("ExpenseRepository", "total"): _gastos_total,
+    ("ExpenseRepository", "categories"): _gastos_categorias,
+    ("WithdrawalRepository", "by_key"): lambda r, a, t: r.by_key(t, a.claves["withdrawal_key"]),
+    ("WithdrawalRepository", "any_for_update"): lambda r, a, t: r.any_for_update(
+        t, a.ids["withdrawals"]
+    ),
+    ("WithdrawalRepository", "page"): _retiros_pagina,
+    ("WithdrawalRepository", "total"): _retiros_total,
+    ("EmployeeRepository", "page"): _personal_pagina,
+    ("StaffPaymentRepository", "by_key"): lambda r, a, t: r.by_key(
+        t, a.claves["staff_payment_key"]
+    ),
+    ("StaffPaymentRepository", "any_for_update"): lambda r, a, t: r.any_for_update(
+        t, a.ids["staff_payments"]
+    ),
+    ("StaffPaymentRepository", "page"): _pagos_pagina,
+    ("StaffPaymentRepository", "paid_total"): _pagos_pagado,
+    ("StaffPaymentRepository", "tips_distributed"): _pagos_repartido,
+    ("StaffPaymentRepository", "pending_total"): _pagos_pendientes,
+    ("StaffPaymentRepository", "tip_shares_overlapping"): _pagos_reparto_comprometido,
+    ("EgressMovementRepository", "live_of"): lambda r, a, t: r.live_of(
+        t, "expense_id", a.ids["expenses"]
+    ),
+    ("EgressMovementRepository", "by_key"): lambda r, a, t: r.by_key(t, a.claves["egress_key"]),
     ("UserRepository", "get_active"): lambda r, a, t: r.get_active(a.ids["users"], t),
     ("UserRepository", "list_staff"): _equipo_de_a,
     ("PermissionProfileRepository", "count_alive_staff"): _perfil_en_uso,

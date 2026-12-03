@@ -17,6 +17,9 @@ ESPERADO = {
     ("GET", "/v1/cash/movements/export.csv"): {P.CAJA_VER},
     ("GET", "/v1/cash/tips"): {P.CAJA_VER},
     ("GET", "/v1/cash/debts"): {P.CAJA_VER},
+    # F7B: el resultado operativo es de quien ve reportes (D7B-8).
+    ("GET", "/v1/cash/result"): {P.REPORTES_VER},
+    ("GET", "/v1/cash/result/export.csv"): {P.REPORTES_VER},
     ("POST", "/v1/cash/closings"): {P.CAJA_VER, P.COBROS_REGISTRAR},
     ("POST", "/v1/cash/closings/{id}/void"): {P.CAJA_VER, P.COBROS_REGISTRAR},
 }
