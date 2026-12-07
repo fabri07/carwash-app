@@ -474,9 +474,9 @@ esa brecha.
 
 **Alcance, deliberadamente mínimo — cuatro tablas planas y una cuenta:**
 - `expenses`: fecha, categoría, descripción, importe.
-- `owner_withdrawals`: fecha, importe, motivo.
-- `employees`: empleado, estado.
-- `employee_payments`: importe, período, modalidad (por hora / por día / % por vehículo), estado.
+- `withdrawals`: fecha, importe, concepto.
+- `employees`: persona (la baja es `DESACTIVADO`, ADR-0003).
+- `staff_payments`: importe, período, modalidad (por hora / por día / % por vehículo), estado.
 - Dashboard básico, que es el **Diferenciador 1** del plan original:
 
   ```
@@ -489,7 +489,7 @@ esa brecha.
 
 **Lo que NO entra, y hay que resistir:** cálculo automático de comisiones por lavado, liquidaciones
 generadas, productividad por empleado, tiempos promedio, márgenes por servicio. Todo eso necesita datos de
-uso real que todavía no existen. `employee_payments` se carga a mano; asignar el responsable a cada job ya
+uso real que todavía no existen. `staff_payments` se carga a mano; asignar el responsable a cada job ya
 ocurre desde la Fase 6, así que la materia prima para automatizarlo en v2 se acumula sola desde el día 1.
 
 **Equipo:**
@@ -502,7 +502,7 @@ ocurre desde la Fase 6, así que la materia prima para automatizarlo en v2 se ac
 **Checkpoint:** cargás una semana real de gastos y un pago a un empleado, y el resultado operativo coincide
 con tu cálculo a mano.
 
-> **Estado (2026-12-02):** contrato escrito (`docs/adr/FASE-7B-CONTRATO.md`), pendiente de que el dueño lo revise; construcción en 2 PR (7B.1 backend, 7B.2 frontend).
+> **Estado (2026-12-02):** contrato escrito y enmendado por consistencia con F2-F7 (`docs/adr/FASE-7B-CONTRATO.md` §13); decisiones D7B-1..9 confirmadas por el dueño; construcción en 2 PR (7B.1 backend con la migración 0015, 7B.2 frontend).
 
 ---
 

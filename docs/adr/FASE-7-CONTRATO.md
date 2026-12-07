@@ -171,8 +171,8 @@ silencio (la trampa de las tres normalizaciones): normaliza con `domain/phone.py
 | **Propinas** | Σ pagos vivos `PROPINA` con `occurred_at` en el día. |
 | **Pendiente** | Σ saldos > 0 de jobs facturables **hoy mismo** (al momento de la consulta), de cualquier fecha: el "debe" acumulado. Además `pending_generated_cents` = la parte de jobs del día y `arrears_cents` = la **mora** (la parte que ya salió del mostrador: `COBRADO`/`RETIRADO` con saldo). |
 | **Comisiones** | Σ `commission_cents` de pagos vivos `SEÑA`/`SALDO`/`PROPINA` del día (D7-4: las de `DEVOLUCION` van aparte, informativas). |
-| **Caja del día (por medio)** | Σ entradas − Σ salidas de `cash_movements` vivos del día, **incluye propinas**. |
-| **Neto del día** | Caja del día − comisiones. |
+| **Caja del día (por medio)** | Σ entradas − Σ salidas de `cash_movements` vivos del día, **incluye propinas**. *Enmienda F7B (2026-12-02):* también incluye las salidas de gastos, retiros y pagos a personal (`GASTO`, `RETIRO`, `PAGO_EMPLEADO`); es lo que el arqueo ya esperaba. |
+| **Neto del día** | Caja del día − comisiones. *Enmienda F7B:* con egresos deja de ser «neto de cobros»; la pantalla lo rotula «Caja neta de comisiones». |
 
 Lo cobrado de un job retrospectivo cae en el día de su `finished_at` (el cobro lleva esa hora, F6 §12.5).
 
