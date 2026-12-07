@@ -10,6 +10,7 @@ import {
   type OfflinePostMeta,
 } from "@/hooks/useOfflineSubmit";
 import { cajaKeys } from "@/features/caja/queries";
+import { gastosHandlers } from "@/features/gastos/useGastosOffline";
 import { turnosKeys } from "@/features/turnos/queries";
 import { operacionKeys } from "./queries";
 import {
@@ -115,15 +116,21 @@ function buildHandlers(qc: QueryClient): OfflineHandlers {
     [KINDS.retrospective]: (p, k) => recordRetrospective(p.body, k),
     [KINDS.manualBooking]: (p, k) => createManualBooking(p.body, k),
   };
-  return Object.fromEntries(
-    Object.entries(defs).map(([kind, call]) => [
-      kind,
-      {
-        post: wrap(call, kind !== KINDS.retrospective && kind !== KINDS.manualBooking),
-        invalidate: INVALIDATE,
-      },
-    ]),
-  );
+  // Un gasto encolado sin señal también sale desde esta pantalla: el flush es global (un solo candado)
+  // y cada instancia solo corre los tipos que conoce; si esta no conociera `gastos.alta`, lo saltearía
+  // y la del layout quedaría bloqueada (F7B 7B.2).
+  return {
+    ...gastosHandlers(),
+    ...Object.fromEntries(
+      Object.entries(defs).map(([kind, call]) => [
+        kind,
+        {
+          post: wrap(call, kind !== KINDS.retrospective && kind !== KINDS.manualBooking),
+          invalidate: INVALIDATE,
+        },
+      ]),
+    ),
+  };
 }
 
 /**

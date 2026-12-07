@@ -6,6 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 
 import { Header } from "@/components/layout/Header";
 import { Sidebar } from "@/components/layout/Sidebar";
+import { useGastosOfflineSync } from "@/features/gastos/useGastosOffline";
 import { useTenantBranding } from "@/lib/branding";
 import { CHANGE_PASSWORD_PATH, HOME_PATH, ONBOARDING_PATH } from "@/lib/routes";
 import { getMeRequest } from "@/services/auth.service";
@@ -61,6 +62,8 @@ export default function ProtectedLayout({ children }: { children: React.ReactNod
   });
 
   useTenantBranding(hasUser && !mustChangePassword);
+  // Un gasto cargado sin señal sale al volver, desde cualquier pantalla (F7B §7).
+  useGastosOfflineSync();
 
   useEffect(() => {
     if (me) setSession(me);

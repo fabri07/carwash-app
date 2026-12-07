@@ -32,6 +32,7 @@ from app.application.services.staff_service import (
 from app.domain.enums import StaffPaymentStatus
 from app.domain.errors import ErrorCode
 from app.domain.permissions import Permission
+from app.domain.roles import Role
 from app.persistence.models.user import User
 from app.schemas.common import PaginatedResponse
 from app.schemas.costs import (
@@ -120,16 +121,7 @@ async def create_expense(
             idempotency_key=idempotency_key,
         )
     )
-    page = await guard_costs(
-        service.page(
-            expense.expense_date,
-            expense.expense_date,
-            category=expense.category,
-            limit=200,
-            offset=0,
-        )
-    )
-    row = next(r for r in page.rows if r.expense.id == expense.id)
+    row = await guard_costs(service.row(expense.id))
     return ExpenseResponse.of(row)
 
 
@@ -225,24 +217,14 @@ async def void_expense(
     """Corregir un gasto = anularlo (con motivo) y cargar otro. Su movimiento de caja se anula."""
     service = ExpenseService(session, user.tenant_id, user.id)
     expense = await guard_costs(service.void(id, reason=body.reason))
-    page = await guard_costs(
-        service.page(
-            expense.expense_date,
-            expense.expense_date,
-            category=expense.category,
-            limit=200,
-            offset=0,
-        )
-    )
-    return ExpenseResponse.of(next(r for r in page.rows if r.expense.id == expense.id))
+    return ExpenseResponse.of(await guard_costs(service.row(expense.id)))
 
 
 # ── /withdrawals ──────────────────────────────────────────────────────────────
 
 
 async def _withdrawal_row(service: WithdrawalService, withdrawal_id: uuid.UUID, day: Any) -> Any:
-    page = await guard_costs(service.page(day, day, limit=200, offset=0))
-    return next(r for r in page.rows if r.withdrawal.id == withdrawal_id)
+    return await guard_costs(service.row(withdrawal_id))
 
 
 @withdrawals.post(
@@ -370,10 +352,7 @@ async def deactivate_employee(
 async def _payment_row(
     service: StaffPaymentService, payment_id: uuid.UUID, employee_id: uuid.UUID
 ) -> StaffPaymentResponse:
-    page = await guard_costs(
-        service.page(employee_id=employee_id, status=None, limit=200, offset=0)
-    )
-    return StaffPaymentResponse.of(next(r for r in page.rows if r.payment.id == payment_id))
+    return StaffPaymentResponse.of(await guard_costs(service.row(payment_id)))
 
 
 @staff_payments.post(
@@ -466,7 +445,8 @@ async def get_result(
     return ResultResponse.of(
         await guard_costs(
             ResultService(session, user.tenant_id, user.id).result(date_from, date_to)
-        )
+        ),
+        is_owner=user.role == Role.OWNER,
     )
 
 
@@ -491,8 +471,14 @@ async def export_result(
         ("gastos", r.expenses_cents),
         ("pagos_al_personal", r.staff_paid_cents),
         ("resultado_operativo", r.operating_result_cents),
-        ("retiros_del_dueno", r.withdrawals_cents),
-        ("dinero_disponible", r.available_cents),
+        *(
+            [
+                ("retiros_del_dueno", r.withdrawals_cents),
+                ("dinero_disponible", r.available_cents),
+            ]
+            if user.role == Role.OWNER
+            else []
+        ),
         ("facturado_informativo", r.invoiced_cents),
         ("pagos_pendientes_informativo", r.staff_pending_cents),
     ]

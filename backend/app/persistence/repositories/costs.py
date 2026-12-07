@@ -97,6 +97,23 @@ class ExpenseRepository(BaseRepository[Expense]):
         ).all()
         return [(r[0], r[1]) for r in rows], total
 
+    async def row_of(self, tenant_id: uuid.UUID, id: uuid.UUID) -> tuple[Expense, str] | None:
+        """Un gasto (anulado o no) con la etiqueta de su medio, por id (sin paginar)."""
+        row = (
+            await self._session.execute(
+                select(Expense, PaymentMethod.label)
+                .join(
+                    PaymentMethod,
+                    and_(
+                        PaymentMethod.id == Expense.payment_method_id,
+                        PaymentMethod.tenant_id == Expense.tenant_id,
+                    ),
+                )
+                .where(Expense.tenant_id == tenant_id, Expense.id == id)
+            )
+        ).first()
+        return None if row is None else (row[0], row[1])
+
     async def total(
         self, tenant_id: uuid.UUID, day_from: date, day_to: date
     ) -> tuple[int, list[CategoryTotal]]:
@@ -201,6 +218,22 @@ class WithdrawalRepository(BaseRepository[Withdrawal]):
         ).all()
         return [(r[0], r[1]) for r in rows], total
 
+    async def row_of(self, tenant_id: uuid.UUID, id: uuid.UUID) -> tuple[Withdrawal, str] | None:
+        row = (
+            await self._session.execute(
+                select(Withdrawal, PaymentMethod.label)
+                .join(
+                    PaymentMethod,
+                    and_(
+                        PaymentMethod.id == Withdrawal.payment_method_id,
+                        PaymentMethod.tenant_id == Withdrawal.tenant_id,
+                    ),
+                )
+                .where(Withdrawal.tenant_id == tenant_id, Withdrawal.id == id)
+            )
+        ).first()
+        return None if row is None else (row[0], row[1])
+
     async def total(self, tenant_id: uuid.UUID, day_from: date, day_to: date) -> int:
         return int(
             await self._session.scalar(
@@ -296,6 +329,22 @@ class StaffPaymentRepository(BaseRepository[StaffPayment]):
             )
         ).all()
         return [(r[0], r[1]) for r in rows], total
+
+    async def row_of(self, tenant_id: uuid.UUID, id: uuid.UUID) -> tuple[StaffPayment, str] | None:
+        row = (
+            await self._session.execute(
+                select(StaffPayment, Employee.name)
+                .join(
+                    Employee,
+                    and_(
+                        Employee.id == StaffPayment.employee_id,
+                        Employee.tenant_id == StaffPayment.tenant_id,
+                    ),
+                )
+                .where(StaffPayment.tenant_id == tenant_id, StaffPayment.id == id)
+            )
+        ).first()
+        return None if row is None else (row[0], row[1])
 
     def _paid_in(
         self, tenant_id: uuid.UUID, start: datetime, end: datetime

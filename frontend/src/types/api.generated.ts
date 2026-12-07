@@ -4586,7 +4586,7 @@ export interface components {
          */
         ResultResponse: {
             /** Available Cents */
-            available_cents: number;
+            available_cents: number | null;
             /** Collected Cents */
             collected_cents: number;
             /** Commissions Cents */
@@ -4620,7 +4620,7 @@ export interface components {
             /** Tips Cents */
             tips_cents: number;
             /** Withdrawals Cents */
-            withdrawals_cents: number;
+            withdrawals_cents: number | null;
         };
         /** RetroPaymentBody */
         RetroPaymentBody: {

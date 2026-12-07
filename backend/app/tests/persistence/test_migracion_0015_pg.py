@@ -110,3 +110,48 @@ async def test_la_guarda_de_slugs_corta_antes_de_tocar_nada(pg_admin_engine, pg_
             t=tenant,
         )
         _alembic("upgrade", "head")
+
+
+async def test_bajar_y_subir_de_nuevo_con_un_gasto_anulado_en_el_libro(
+    pg_admin_engine, pg_tenant_factory, pg_user_factory
+):
+    tenant = await pg_tenant_factory("Lavadero Demo Bajada")
+    usuario = await pg_user_factory(tenant, f"bajada-{uuid.uuid4()}@example.com")
+    medio, gasto = uuid.uuid4(), uuid.uuid4()
+    await _ejecutar(
+        pg_admin_engine,
+        "INSERT INTO payment_methods (id, tenant_id, code, label, commission_bps, for_expense) "
+        "VALUES (:i, :t, 'EFECTIVO', 'Efectivo', 0, true)",
+        i=medio,
+        t=tenant,
+    )
+    await _ejecutar(
+        pg_admin_engine,
+        "INSERT INTO expenses (id, tenant_id, expense_date, category, amount_cents, "
+        "payment_method_id, actor_user_id, idempotency_key, voided_at, void_reason) "
+        "VALUES (:g, :t, current_date, 'Insumos', 100, :m, :u, :k, now(), 'ERROR_DE_CARGA')",
+        g=gasto,
+        t=tenant,
+        m=medio,
+        u=usuario,
+        k=f"k-{uuid.uuid4()}",
+    )
+    await _ejecutar(
+        pg_admin_engine,
+        "INSERT INTO cash_movements (id, tenant_id, direction, kind, amount_cents, "
+        "payment_method_id, occurred_at, actor_user_id, idempotency_key, expense_id, "
+        "voided_at, void_reason) "
+        "VALUES (:i, :t, 'SALIDA', 'GASTO', 100, :m, now(), :u, :k, :g, now(), 'ERROR_DE_CARGA')",
+        i=uuid.uuid4(),
+        t=tenant,
+        m=medio,
+        u=usuario,
+        k=f"k-{uuid.uuid4()}",
+        g=gasto,
+    )
+    try:
+        _alembic("downgrade", ANTERIOR)
+        _alembic("upgrade", "head")  # antes fallaba: el CHECK de origen veía un GASTO sin origen
+        assert await _version(pg_admin_engine) == head_de_alembic()
+    finally:
+        _alembic("upgrade", "head")

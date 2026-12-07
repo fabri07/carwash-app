@@ -123,6 +123,7 @@ class ExpenseService(ServiceBase):
                 previous.voided_at is not None
                 or previous.expense_date != expense_date
                 or previous.category != cleaned_category
+                or previous.description != cleaned_description
                 or previous.amount_cents != amount_cents
                 or previous.payment_method_id != payment_method_id
             ):
@@ -187,6 +188,14 @@ class ExpenseService(ServiceBase):
             self._tenant_id, day_from, day_to, cleaned, limit=limit, offset=offset
         )
         return ExpensePage([ExpenseRow(e, label) for e, label in rows], total)
+
+    async def row(self, expense_id: uuid.UUID) -> ExpenseRow:
+        """Un gasto por id (anulado o no), con la etiqueta de su medio."""
+        await self._enter()
+        found = await ExpenseRepository(self._session).row_of(self._tenant_id, expense_id)
+        if found is None:
+            raise NotFoundError("expenses", expense_id)
+        return ExpenseRow(*found)
 
     async def list_for_csv(
         self, day_from: date, day_to: date, *, category: str | None
@@ -292,6 +301,13 @@ class WithdrawalService(ServiceBase):
             self._tenant_id, day_from, day_to, limit=limit, offset=offset
         )
         return WithdrawalPage([WithdrawalRow(w, label) for w, label in rows], total)
+
+    async def row(self, withdrawal_id: uuid.UUID) -> WithdrawalRow:
+        await self._enter()
+        found = await WithdrawalRepository(self._session).row_of(self._tenant_id, withdrawal_id)
+        if found is None:
+            raise NotFoundError("withdrawals", withdrawal_id)
+        return WithdrawalRow(*found)
 
     async def void(self, withdrawal_id: uuid.UUID, *, reason: str) -> Withdrawal:
         await self._enter()

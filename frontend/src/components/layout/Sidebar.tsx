@@ -6,13 +6,16 @@ import { usePathname } from "next/navigation";
 import {
   CalendarClock,
   CalendarDays,
+  ChartNoAxesCombined,
   ChevronLeft,
   ChevronRight,
   Droplets,
+  HandCoins,
   LayoutDashboard,
   Settings,
   Tags,
   UserRound,
+  UsersRound,
   Users,
   Wallet,
   type LucideIcon,
@@ -65,6 +68,11 @@ export const NAV_ITEMS: NavItem[] = [
   },
   // Caja del día, libro, propinas y cierres (PR 7.3).
   { label: "Caja", href: "/caja", icon: Wallet, permission: "CAJA_VER" },
+  // Costos mínimos (F7B): gastos y retiros, resultado, personal. Los dos primeros los habilita un
+  // permiso; el personal y sus pagos son solo del dueño (Y5).
+  { label: "Gastos", href: "/gastos", icon: HandCoins, permission: "GASTOS_REGISTRAR" },
+  { label: "Resumen", href: "/resumen", icon: ChartNoAxesCombined, permission: "REPORTES_VER" },
+  { label: "Personal", href: "/empleados", icon: UsersRound, ownerOnly: true },
   // Buscador y ficha de clientes (PR 7.4).
   { label: "Clientes", href: "/clientes", icon: UserRound, permission: "CLIENTES_VER" },
   {

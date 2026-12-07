@@ -167,7 +167,11 @@ export function DaySummary({
         <Stat label="Propinas" value={formatARS(day.tips_cents)} />
         <Stat label="Caja del día" value={formatARS(day.cash_cents)} hint="Incluye propinas" />
         <Stat label="Comisiones" value={formatARS(day.commissions_cents)} />
-        <Stat label="Neto del día" value={formatARS(day.net_cents)} hint="Caja menos comisiones" />
+        <Stat
+          label="Caja neta de comisiones"
+          value={formatARS(day.net_cents)}
+          hint="Caja del día menos comisiones"
+        />
       </dl>
       {day.refund_commission_cents !== 0 && (
         <p className="text-xs text-muted-foreground">
