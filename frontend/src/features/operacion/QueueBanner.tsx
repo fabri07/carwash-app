@@ -1,6 +1,7 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
+import { GASTO_ALTA } from "@/features/gastos/useGastosOffline";
 import { useOfflineQueueStatus } from "@/lib/useOfflineQueueStatus";
 import { useOfflineQueueStore, type FailedItem } from "@/stores/offlineQueueStore";
 import { useBusinessTimeZone } from "./queries";
@@ -20,6 +21,7 @@ const ACTION_LABELS: Record<string, string> = {
   [KINDS.inspection]: "la recepción",
   [KINDS.retrospective]: "la carga del trabajo",
   [KINDS.manualBooking]: "la carga del turno",
+  [GASTO_ALTA]: "el gasto",
 };
 
 const actionLabel = (i: FailedItem) => ACTION_LABELS[i.kind] ?? "una acción";

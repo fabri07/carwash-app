@@ -15,7 +15,9 @@ import { cn } from "@/lib/utils";
 import { costosErrorMessage } from "./errors";
 import { useExpenseCategories } from "./queries";
 import { expenseSchema, type ExpenseInput } from "./schemas";
-import { useExpenseSend } from "./useGastosOffline";
+import { useExpenseSend, useQueuedExpenses } from "./useGastosOffline";
+
+const QUEUED_NOTICE = "Sin señal: el gasto quedó guardado en el celular y se envía solo al volver.";
 
 export interface MethodOption {
   id: string;
@@ -34,6 +36,8 @@ export function ExpenseForm({ today, methods }: { today: string; methods: Method
   const apt = methods.filter((m) => m.forExpense);
   const stable = useStableKey("gasto");
   const [notice, setNotice] = useState<string | null>(null);
+  // El aviso de «sin señal» vale solo mientras quede algo por enviar.
+  const waiting = useQueuedExpenses().pending.length > 0;
   const form = useForm<ExpenseInput>({
     resolver: zodResolver(expenseSchema),
     defaultValues: {
@@ -57,11 +61,7 @@ export function ExpenseForm({ today, methods }: { today: string; methods: Method
       stable.key,
     );
     if (outcome.status === "error") throw new Error(costosErrorMessage(outcome.error));
-    setNotice(
-      outcome.status === "queued"
-        ? "Sin señal: el gasto quedó guardado en el celular y se envía solo al volver."
-        : "Gasto guardado.",
-    );
+    setNotice(outcome.status === "queued" ? QUEUED_NOTICE : "Gasto guardado.");
     stable.renew();
     form.reset({ ...form.getValues(), category: "", description: "", amount: null });
   });
@@ -125,7 +125,7 @@ export function ExpenseForm({ today, methods }: { today: string; methods: Method
             {formError}
           </p>
         )}
-        {notice && (
+        {notice && (notice !== QUEUED_NOTICE || waiting) && (
           <p role="status" className="text-sm text-muted-foreground">
             {notice}
           </p>

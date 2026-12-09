@@ -4,12 +4,15 @@ import { useCallback, useMemo } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 
 import {
+  useFailedOfflineItems,
   useOfflineSubmit,
   type OfflineHandlers,
   type SubmitCallbacks,
 } from "@/hooks/useOfflineSubmit";
 import { cajaKeys } from "@/features/caja/queries";
 import { resumenKeys } from "@/features/resumen/queries";
+import { useAuthStore } from "@/stores/authStore";
+import { itemsOwnedBy, useOfflineQueueStore } from "@/stores/offlineQueueStore";
 import { gastosKeys } from "./queries";
 import { createExpense } from "./service";
 import type { ExpenseBody } from "./types";
@@ -47,6 +50,18 @@ export function gastosHandlers(): OfflineHandlers {
 export function useGastosOfflineSync(): void {
   const h = useMemo(gastosHandlers, []);
   useOfflineSubmit({ handlers: h, autoSync: true });
+}
+
+/** Los gastos de la sesión actual que siguen en la cola (`pending`) o que el servidor rechazó. */
+export function useQueuedExpenses() {
+  const user = useAuthStore((s) => s.user);
+  const items = useOfflineQueueStore((s) => s.items);
+  const owner = user ? { userId: user.id, tenantId: user.tenant_id } : null;
+  const isExpense = (i: { kind: string }) => i.kind === GASTO_ALTA;
+  return {
+    pending: itemsOwnedBy(items, owner).filter(isExpense),
+    failed: useFailedOfflineItems().filter(isExpense),
+  };
 }
 
 export type ExpenseOutcome =

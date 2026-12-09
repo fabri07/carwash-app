@@ -2,7 +2,7 @@
  * 7B.2 — Pantallas de costos: /gastos (gasto y retiro), /empleados («Personal», solo dueño) y /resumen
  * (FASE-7B-CONTRATO §2, §3, §5, §7). Sin permiso no se ve un error: se ve «No tenés acceso…».
  */
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import userEvent from "@testing-library/user-event";
 import { AxiosError } from "axios";
@@ -11,6 +11,7 @@ import { EmpleadosPageClient } from "@/features/empleados/EmpleadosPageClient";
 import * as staffService from "@/features/empleados/service";
 import { GastosPageClient } from "@/features/gastos/GastosPageClient";
 import * as gastosService from "@/features/gastos/service";
+import { useGastosOfflineSync } from "@/features/gastos/useGastosOffline";
 import { ResumenPageClient } from "@/features/resumen/ResumenPageClient";
 import * as resumenService from "@/features/resumen/service";
 import { getSettings, paymentMethodsApi } from "@/services/config.service";
@@ -216,6 +217,80 @@ describe("/gastos", () => {
     await waitFor(() =>
       expect(gastos.voidExpense).toHaveBeenCalledWith("x1", "me equivoqué de monto"),
     );
+  });
+});
+
+describe("/gastos: lo que todavía no llegó al servidor", () => {
+  const queuedExpense = (over: Record<string, unknown> = {}) => ({
+    id: "k1",
+    userId: "u1",
+    tenantId: "t1",
+    kind: "gastos.alta",
+    payload: {
+      expense_date: "2026-11-05",
+      category: "Insumos",
+      amount_cents: 10_000,
+      payment_method_id: "m1",
+    },
+    createdAt: "2026-11-05T12:00:00Z",
+    attempts: 0,
+    ...over,
+  });
+
+  /** La pantalla con el envío automático montado, como en el layout `(protected)`. */
+  function ConEnvio() {
+    useGastosOfflineSync();
+    return <GastosPageClient />;
+  }
+
+  it("sin señal se ve en la lista como pendiente y, al enviarse, se va junto con el aviso", async () => {
+    gastos.createExpense.mockRejectedValue(new AxiosError("Network Error", "ERR_NETWORK"));
+    renderUi(<ConEnvio />);
+    await userEvent.type(await screen.findByLabelText("Importe"), "100");
+    await userEvent.type(screen.getByLabelText("Categoría"), "Insumos");
+    await userEvent.click(screen.getByRole("button", { name: "Guardar gasto" }));
+
+    const list = await screen.findByRole("list", { name: "Gastos sin enviar" });
+    expect(list).toHaveTextContent("Insumos");
+    expect(list).toHaveTextContent("100,00");
+    expect(list).toHaveTextContent("Pendiente de envío");
+    expect(screen.queryByText("No hay gastos en este período.")).not.toBeInTheDocument();
+    expect(screen.getByText(/Sin señal: el gasto quedó guardado/)).toBeInTheDocument();
+
+    gastos.createExpense.mockResolvedValue({ id: "x1" } as never);
+    act(() => void window.dispatchEvent(new Event("online")));
+
+    await waitFor(() =>
+      expect(screen.queryByRole("list", { name: "Gastos sin enviar" })).not.toBeInTheDocument(),
+    );
+    expect(screen.queryByText(/Sin señal/)).not.toBeInTheDocument();
+  });
+
+  it("al reabrir la app, lo que quedó en cola se envía solo con la misma clave", async () => {
+    useOfflineQueueStore.setState({ items: [queuedExpense()] });
+    gastos.createExpense.mockResolvedValue({ id: "x1" } as never);
+    renderUi(<ConEnvio />);
+    await waitFor(() => expect(useOfflineQueueStore.getState().items).toHaveLength(0));
+    expect(gastos.createExpense).toHaveBeenCalledTimes(1);
+    expect(gastos.createExpense.mock.calls[0]![1]).toBe("k1");
+  });
+
+  it("un gasto rechazado por el servidor queda a la vista y se puede descartar", async () => {
+    useOfflineQueueStore.setState({
+      failed: [{ ...queuedExpense(), failedAt: "2026-11-05T12:05:00Z", status: 422 }],
+    });
+    renderUi(<GastosPageClient />);
+    const list = await screen.findByRole("list", { name: "Gastos sin enviar" });
+    expect(list).toHaveTextContent("No se pudo enviar");
+    await userEvent.click(screen.getByRole("button", { name: "Descartar" }));
+    expect(useOfflineQueueStore.getState().failed).toHaveLength(0);
+  });
+
+  it("no muestra lo que quedó en cola de otra persona en el mismo equipo", async () => {
+    useOfflineQueueStore.setState({ items: [queuedExpense({ userId: "otra" })] });
+    renderUi(<GastosPageClient />);
+    expect(await screen.findByText("No hay gastos en este período.")).toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "Gastos sin enviar" })).not.toBeInTheDocument();
   });
 });
 
