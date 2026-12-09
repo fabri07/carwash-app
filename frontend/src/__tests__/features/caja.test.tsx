@@ -97,6 +97,7 @@ const efectivoRow = {
   label: "Efectivo",
   entries_cents: 3_000_000,
   exits_cents: 100_000,
+  refunds_cents: 0,
   net_cents: 2_900_000,
   commission_cents: 0,
   net_after_commission_cents: 2_900_000,
@@ -108,6 +109,7 @@ const transferenciaRow = {
   label: "Transferencia",
   entries_cents: 550_000,
   exits_cents: 0,
+  refunds_cents: 0,
   net_cents: 550_000,
   commission_cents: 11_000,
   net_after_commission_cents: 539_000,
@@ -565,6 +567,19 @@ describe("Cierre de caja", () => {
     expect(
       within(cards[0]!).queryByRole("button", { name: /Cerrar caja de/ }),
     ).not.toBeInTheDocument();
+  });
+
+  it("los egresos son «Salidas», no plata devuelta; las devoluciones van aparte", async () => {
+    cash.getCashDay.mockResolvedValue(
+      cashDay({ methods: [efectivoRow, { ...transferenciaRow, refunds_cents: 25_000 }] }),
+    );
+    renderUi(<CajaPageClient search={{ date: "2026-11-30" }} />);
+    const resumen = await screen.findByRole("region", { name: "Resumen del día" });
+    const cards = within(resumen).getAllByRole("listitem");
+    expect(cards[0]).toHaveTextContent("Entradas");
+    expect(cards[0]).toHaveTextContent("Salidas");
+    expect(cards[0]).not.toHaveTextContent(/devol|devuel/i);
+    expect(cards[1]).toHaveTextContent("Devoluciones a clientes (dentro de las salidas): $ 250,00");
   });
 
   it("anula un cierre con motivo", async () => {

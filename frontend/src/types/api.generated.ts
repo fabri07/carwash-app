@@ -3011,7 +3011,7 @@ export interface components {
          * ErrorCode
          * @enum {string}
          */
-        ErrorCode: "DUPLICATE_IDEMPOTENT" | "NOT_FOUND" | "UNAUTHENTICATED" | "FORBIDDEN" | "ORIGIN_NOT_ALLOWED" | "INVALID_CREDENTIALS" | "EMAIL_TAKEN" | "USERNAME_TAKEN" | "NAME_TAKEN" | "PROFILE_IN_USE" | "CODE_TAKEN" | "IN_USE" | "SLUG_TAKEN" | "SLUG_RESERVED" | "PASSWORD_CHANGE_REQUIRED" | "INVALID_IMAGE" | "IMAGE_TOO_SMALL" | "FILE_TOO_LARGE" | "STORAGE_UNAVAILABLE" | "ONBOARDING_INCOMPLETE" | "CONFLICT" | "TOO_MANY_ACTIVE_BOOKINGS" | "SERVICE_NOT_BOOKABLE" | "INVALID_PHONE" | "SERVICE_UNAVAILABLE" | "SLOT_TAKEN" | "BLOCKED" | "INVALID_TRANSITION" | "PHONE_TAKEN" | "PLATE_TAKEN" | "CLOSING_EXISTS" | "PAYMENT_METHOD_NOT_FOR_EXPENSE" | "VALIDATION_ERROR" | "RATE_LIMITED" | "INTERNAL_ERROR";
+        ErrorCode: "DUPLICATE_IDEMPOTENT" | "NOT_FOUND" | "UNAUTHENTICATED" | "FORBIDDEN" | "ORIGIN_NOT_ALLOWED" | "INVALID_CREDENTIALS" | "EMAIL_TAKEN" | "USERNAME_TAKEN" | "NAME_TAKEN" | "PROFILE_IN_USE" | "CODE_TAKEN" | "IN_USE" | "SLUG_TAKEN" | "SLUG_RESERVED" | "PASSWORD_CHANGE_REQUIRED" | "INVALID_IMAGE" | "IMAGE_TOO_SMALL" | "FILE_TOO_LARGE" | "STORAGE_UNAVAILABLE" | "ONBOARDING_INCOMPLETE" | "CONFLICT" | "TOO_MANY_ACTIVE_BOOKINGS" | "SERVICE_NOT_BOOKABLE" | "INVALID_PHONE" | "SERVICE_UNAVAILABLE" | "SLOT_TAKEN" | "BLOCKED" | "INVALID_TRANSITION" | "PHONE_TAKEN" | "PLATE_TAKEN" | "CLOSING_EXISTS" | "PAYMENT_METHOD_NOT_FOR_EXPENSE" | "TIP_POOL_EXCEEDED" | "VALIDATION_ERROR" | "RATE_LIMITED" | "INTERNAL_ERROR";
         /** ErrorDetail */
         ErrorDetail: {
             code: components["schemas"]["ErrorCode"];
@@ -3460,6 +3460,8 @@ export interface components {
              * Format: uuid
              */
             payment_method_id: string;
+            /** Refunds Cents */
+            refunds_cents: number;
         };
         /** MovementResponse */
         MovementResponse: {
@@ -5285,6 +5287,20 @@ export interface components {
              * Format: uuid
              */
             payment_method_id: string;
+        };
+        /** TipPoolExceededDetail */
+        TipPoolExceededDetail: {
+            /** Available Cents */
+            available_cents?: number | null;
+            code: components["schemas"]["ErrorCode"];
+            /** Field */
+            field?: string | null;
+            /** Message */
+            message: string;
+        };
+        /** TipPoolExceededResponse */
+        TipPoolExceededResponse: {
+            detail: components["schemas"]["TipPoolExceededDetail"];
         };
         /** TipsBagResponse */
         TipsBagResponse: {
@@ -9426,13 +9442,13 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Validation Error */
+            /** @description Unprocessable Entity */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/json": components["schemas"]["TipPoolExceededResponse"];
                 };
             };
         };
@@ -9499,13 +9515,13 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Validation Error */
+            /** @description Unprocessable Entity */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/json": components["schemas"]["TipPoolExceededResponse"];
                 };
             };
         };

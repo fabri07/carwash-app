@@ -89,11 +89,11 @@ function MethodCard({
       </div>
       <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-sm sm:grid-cols-5">
         <div>
-          <dt className="text-xs text-muted-foreground">Cobrado</dt>
+          <dt className="text-xs text-muted-foreground">Entradas</dt>
           <dd className="tabular-nums">{formatARS(method.entries_cents)}</dd>
         </div>
         <div>
-          <dt className="text-xs text-muted-foreground">Devuelto</dt>
+          <dt className="text-xs text-muted-foreground">Salidas</dt>
           <dd className="tabular-nums">{formatARS(method.exits_cents)}</dd>
         </div>
         <div>
@@ -109,6 +109,11 @@ function MethodCard({
           <dd className="tabular-nums">{formatARS(method.net_after_commission_cents)}</dd>
         </div>
       </dl>
+      {method.refunds_cents > 0 && (
+        <p className="text-xs text-muted-foreground">
+          Devoluciones a clientes (dentro de las salidas): {formatARS(method.refunds_cents)}
+        </p>
+      )}
       {closing && <ClosingInfo closing={closing} />}
       {canClose && (
         <div>

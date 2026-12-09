@@ -83,6 +83,14 @@ class StaffPaymentPage:
     total: int
 
 
+class TipPoolExceededError(GuardFailedError):
+    """El reparto pasa de lo que queda de la bolsa neta (R8). 422 `TIP_POOL_EXCEEDED`."""
+
+    def __init__(self, available_cents: int) -> None:
+        super().__init__("the tip share cannot exceed the net tip pool of the period")
+        self.available_cents = available_cents
+
+
 def tip_pool_lock_key(tenant_id: uuid.UUID) -> str:
     """Clave del candado de reparto de un negocio (`pg_advisory_xact_lock`)."""
     return f"tip-pool:{tenant_id}"
@@ -272,7 +280,7 @@ class StaffPaymentService(ServiceBase):
             self._tenant_id, period_from, period_to, exclude_id=exclude_id
         )
         if committed + amount_cents > bag.net_cents:
-            raise GuardFailedError("the tip share cannot exceed the net tip pool of the period")
+            raise TipPoolExceededError(max(0, bag.net_cents - committed))
 
     async def page(
         self,

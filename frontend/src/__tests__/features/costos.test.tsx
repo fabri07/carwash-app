@@ -220,26 +220,62 @@ describe("/gastos", () => {
 });
 
 describe("/empleados (Personal)", () => {
-  it("un pago pendiente se marca pagado eligiendo el medio y la fecha", async () => {
-    staff.listStaffPayments.mockResolvedValue(
-      page([
-        {
-          id: "p1",
-          employee_id: "e1",
-          employee_name: "Ana",
-          amount_cents: 800000,
-          period_from: "2026-11-24",
-          period_to: "2026-11-30",
-          modality: "POR_DIA",
-          is_tip_share: false,
-          notes: null,
-          paid_at: null,
-          payment_method_id: null,
-          status: "PENDIENTE",
-          voided: false,
-        },
-      ]) as never,
+  const pendiente = {
+    id: "p1",
+    employee_id: "e1",
+    employee_name: "Ana",
+    amount_cents: 800000,
+    period_from: "2026-11-24",
+    period_to: "2026-11-30",
+    modality: "POR_DIA",
+    is_tip_share: false,
+    notes: null,
+    paid_at: null,
+    payment_method_id: null,
+    status: "PENDIENTE",
+    voided: false,
+  };
+
+  it("«Marcar pagado» abre un diálogo encima de la pantalla, no al final de la lista", async () => {
+    staff.listStaffPayments.mockResolvedValue(page([pendiente]) as never);
+    const { container } = renderUi(<EmpleadosPageClient />);
+    await userEvent.click(await screen.findByRole("button", { name: "Marcar pagado" }));
+    const dialog = await screen.findByRole("dialog", { name: /a Ana/ });
+    expect(container).not.toContainElement(dialog);
+  });
+
+  it("al marcarlo pagado se va el aviso de «cargado como pendiente»", async () => {
+    staff.listStaffPayments.mockResolvedValue(page([pendiente]) as never);
+    staff.createStaffPayment.mockResolvedValue({} as never);
+    staff.payStaffPayment.mockResolvedValue({} as never);
+    renderUi(<EmpleadosPageClient />);
+    await userEvent.type(await screen.findByLabelText("Importe"), "100");
+    await userEvent.click(screen.getByRole("button", { name: "Cargar pago" }));
+    expect(await screen.findByText(/Pago cargado como pendiente/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Marcar pagado" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Confirmar pago" }));
+    await waitFor(() =>
+      expect(screen.queryByText(/Pago cargado como pendiente/)).not.toBeInTheDocument(),
     );
+  });
+
+  it("un reparto que pasa la bolsa dice cuánto queda de propinas", async () => {
+    staff.createStaffPayment.mockRejectedValue(
+      new AxiosError("422", "ERR_BAD_REQUEST", undefined, undefined, {
+        status: 422,
+        data: { detail: { code: "TIP_POOL_EXCEEDED", message: "x", available_cents: 100000 } },
+      } as never),
+    );
+    renderUi(<EmpleadosPageClient />);
+    await userEvent.type(await screen.findByLabelText("Importe"), "5000");
+    await userEvent.click(screen.getByRole("button", { name: "Cargar pago" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Solo quedan $ 1.000,00 de propinas sin repartir en ese período.",
+    );
+  });
+
+  it("un pago pendiente se marca pagado eligiendo el medio y la fecha", async () => {
+    staff.listStaffPayments.mockResolvedValue(page([pendiente]) as never);
     staff.payStaffPayment.mockResolvedValue({} as never);
     renderUi(<EmpleadosPageClient />);
     await userEvent.click(await screen.findByRole("button", { name: "Marcar pagado" }));

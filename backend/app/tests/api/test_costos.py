@@ -240,3 +240,27 @@ async def test_quien_ve_el_resultado_sin_ser_dueno_no_ve_retiros_ni_disponible(
     assert "retiros_del_dueno" not in csv.text and "dinero_disponible" not in csv.text
     csv_dueno = await client.get("/v1/cash/result/export.csv", params=params, cookies=cookies_a)
     assert "retiros_del_dueno" in csv_dueno.text
+
+
+async def test_un_reparto_que_pasa_la_bolsa_es_422_con_su_codigo_y_lo_que_queda(
+    client, cookies_a, lav
+):
+    persona = await client.post(
+        "/v1/employees", json={"name": "Persona Prueba"}, cookies=cookies_a, headers=_k()
+    )
+    r = await client.post(
+        "/v1/employee-payments",
+        json={
+            "employee_id": persona.json()["id"],
+            "amount_cents": 500_000,
+            "period_from": HOY,
+            "period_to": HOY,
+            "modality": "POR_DIA",
+            "is_tip_share": True,
+        },
+        cookies=cookies_a,
+        headers=_k(),
+    )
+    assert r.status_code == 422, r.text
+    assert r.json()["detail"]["code"] == "TIP_POOL_EXCEEDED"
+    assert r.json()["detail"]["available_cents"] == 0

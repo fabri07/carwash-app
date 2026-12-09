@@ -16,6 +16,7 @@ from app.application.services.errors import IdempotencyKeyReusedError, NotFoundE
 from app.application.services.staff_service import (
     EmployeeNameTakenError,
     StaffPaymentAlreadyPaidError,
+    TipPoolExceededError,
 )
 from app.domain.enums import (
     CashDirection,
@@ -351,6 +352,22 @@ async def test_el_reparto_no_puede_pasar_de_la_bolsa_neta(lav):
     await _pago(lav, persona, NETO_PROPINAS, reparto=True)  # justo el neto: entra
     with pytest.raises(GuardFailedError):
         await _pago(lav, persona, 1, reparto=True)  # ya no queda nada para repartir
+
+
+async def test_el_rechazo_del_reparto_dice_cuanto_queda(lav):
+    await _venta_con_propina(lav)
+    persona = await _persona(lav)
+    await _pago(lav, persona, 60_000, reparto=True)
+    with pytest.raises(TipPoolExceededError) as exc:
+        await _pago(lav, persona, NETO_PROPINAS, reparto=True)
+    assert exc.value.available_cents == NETO_PROPINAS - 60_000
+
+
+async def test_los_egresos_no_cuentan_como_devoluciones(lav):
+    await _gasto(lav, 300_000)
+    await _retiro(lav, 500_000)
+    (efectivo,) = (await lav.caja.day(DIA)).methods
+    assert (efectivo.exits_cents, efectivo.refunds_cents) == (800_000, 0)
 
 
 async def test_un_reparto_sin_propinas_en_el_periodo_se_rechaza(lav):

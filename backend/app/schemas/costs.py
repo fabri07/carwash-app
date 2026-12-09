@@ -20,7 +20,7 @@ from app.persistence.models.costs import (
 from app.persistence.repositories.costs import CategoryTotal
 from app.schemas.bookings import MAX_AMOUNT_CENTS
 from app.schemas.catalog import _Body
-from app.schemas.common import CamelModel
+from app.schemas.common import CamelModel, ErrorDetail
 
 #: Un egreso nunca es 0 ni negativo (CHECK `> 0` en la base).
 PositiveCents = Annotated[int, Field(gt=0, le=MAX_AMOUNT_CENTS)]
@@ -238,3 +238,12 @@ class ResultResponse(CamelModel):
             staff_pending_cents=r.staff_pending_cents,
             expenses_by_category=[CategoryTotalResponse.of(c) for c in r.expenses_by_category],
         )
+
+
+class TipPoolExceededDetail(ErrorDetail):
+    #: Lo que queda sin repartir en el período; solo con `TIP_POOL_EXCEEDED`.
+    available_cents: int | None = None
+
+
+class TipPoolExceededResponse(CamelModel):
+    detail: TipPoolExceededDetail

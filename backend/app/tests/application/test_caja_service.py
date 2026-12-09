@@ -295,6 +295,7 @@ async def test_el_resumen_del_dia_coincide_con_las_cuentas_hechas_a_mano(lav):
         105_000,
     )
     assert credito.net_after_commission_cents == 2_000_000 - 105_000
+    assert (efectivo.refunds_cents, credito.refunds_cents) == (0, 100_000)
 
 
 async def test_el_resumen_y_el_libro_salen_de_la_misma_base(lav):

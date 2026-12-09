@@ -85,6 +85,8 @@ class MethodCash:
     exits_cents: int
     commission_cents: int
     closing: CashClosing | None
+    #: La parte de las salidas que es plata devuelta a clientes (el resto son egresos, F7B).
+    refunds_cents: int = 0
 
     @property
     def net_cents(self) -> int:
@@ -256,9 +258,12 @@ class CashService(ServiceBase):
         entries: dict[uuid.UUID, int] = {}
         exits: dict[uuid.UUID, int] = {}
         method_commission: dict[uuid.UUID, int] = {}
+        refunds: dict[uuid.UUID, int] = {}
         for r in rows:
             bucket = entries if r.direction == CashDirection.ENTRADA else exits
             bucket[r.payment_method_id] = bucket.get(r.payment_method_id, 0) + r.amount_cents
+            if r.payment_kind == PaymentKind.DEVOLUCION:
+                refunds[r.payment_method_id] = refunds.get(r.payment_method_id, 0) + r.amount_cents
             if r.payment_kind in _COMMISSIONED:
                 method_commission[r.payment_method_id] = (
                     method_commission.get(r.payment_method_id, 0) + r.commission_cents
@@ -275,6 +280,7 @@ class CashService(ServiceBase):
                     label=labels[m].label if m in labels else "",
                     entries_cents=entries.get(m, 0),
                     exits_cents=exits.get(m, 0),
+                    refunds_cents=refunds.get(m, 0),
                     commission_cents=method_commission.get(m, 0),
                     closing=closings.get(m),
                 )

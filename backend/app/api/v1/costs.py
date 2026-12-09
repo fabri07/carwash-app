@@ -28,6 +28,7 @@ from app.application.services.staff_service import (
     EmployeeService,
     StaffPaymentAlreadyPaidError,
     StaffPaymentService,
+    TipPoolExceededError,
 )
 from app.domain.enums import StaffPaymentStatus
 from app.domain.errors import ErrorCode
@@ -46,6 +47,7 @@ from app.schemas.costs import (
     ResultResponse,
     StaffPaymentBody,
     StaffPaymentResponse,
+    TipPoolExceededResponse,
     VoidBody,
     WithdrawalBody,
     WithdrawalResponse,
@@ -60,6 +62,12 @@ employees = APIRouter()
 staff_payments = APIRouter()
 result = APIRouter()
 
+#: Alta y pago de un reparto de propinas: el 422 puede traer cuánto queda en la bolsa.
+TIP_SHARE_RESPONSES: dict[int | str, dict[str, Any]] = {
+    **IDEMPOTENT_RESPONSES,
+    422: {"model": TipPoolExceededResponse},
+}
+
 
 async def guard_costs[T](call: Coroutine[Any, Any, T]) -> T:
     """`guard_operation` más los errores propios de los costos: el medio que no admite egresos
@@ -73,6 +81,13 @@ async def guard_costs[T](call: Coroutine[Any, Any, T]) -> T:
                 status.HTTP_422_UNPROCESSABLE_CONTENT,
                 ErrorCode.PAYMENT_METHOD_NOT_FOR_EXPENSE,
                 str(exc),
+            ) from exc
+        except TipPoolExceededError as exc:
+            raise ApiError(
+                status.HTTP_422_UNPROCESSABLE_CONTENT,
+                ErrorCode.TIP_POOL_EXCEEDED,
+                str(exc),
+                extra={"available_cents": exc.available_cents},
             ) from exc
         except (EmployeeNameTakenError, StaffPaymentAlreadyPaidError) as exc:
             raise ApiError(status.HTTP_409_CONFLICT, ErrorCode.CONFLICT, str(exc)) from exc
@@ -359,7 +374,7 @@ async def _payment_row(
     "",
     response_model=StaffPaymentResponse,
     status_code=status.HTTP_201_CREATED,
-    responses=IDEMPOTENT_RESPONSES,
+    responses=TIP_SHARE_RESPONSES,
 )
 async def create_staff_payment(
     body: StaffPaymentBody, user: OwnerUser, session: DbSession, idempotency_key: RequiredKey
@@ -405,7 +420,7 @@ async def list_staff_payments(
 
 
 @staff_payments.post(
-    "/{id}/pay", response_model=StaffPaymentResponse, responses=IDEMPOTENT_RESPONSES
+    "/{id}/pay", response_model=StaffPaymentResponse, responses=TIP_SHARE_RESPONSES
 )
 async def pay_staff_payment(
     id: uuid.UUID, body: PayBody, user: OwnerUser, session: DbSession, idempotency_key: RequiredKey

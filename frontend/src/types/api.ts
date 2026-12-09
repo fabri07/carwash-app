@@ -104,6 +104,7 @@ export type OnboardingStepCode = Schemas["OnboardingStep"];
 export type OnboardingRequirementCode = Schemas["OnboardingRequirement"];
 export type OnboardingMissingItem = Schemas["OnboardingMissing"];
 export type OnboardingIncomplete = Schemas["OnboardingIncompleteResponse"];
+export type TipPoolExceeded = Schemas["TipPoolExceededResponse"];
 
 // Agenda (PR 5.1, FASE-5-CONTRATO §3–§5): modo de reserva y reglas del servicio, bloqueos,
 // aperturas especiales y disponibilidad interna.
