@@ -22,7 +22,9 @@ import { cn } from "@/lib/utils";
 import { costosErrorMessage } from "./errors";
 import { ExpenseForm, type MethodOption } from "./ExpenseForm";
 import { gastosKeys, MAX_LIST_DAYS, useExpenses, useWithdrawals } from "./queries";
+import { QueuedExpenses } from "./QueuedExpenses";
 import { exportExpensesCsv, voidExpense, voidWithdrawal } from "./service";
+import { useQueuedExpenses } from "./useGastosOffline";
 import { WithdrawalForm } from "./WithdrawalForm";
 
 const PAGE = 25;
@@ -70,6 +72,7 @@ function Gastos() {
   const filters = { from, to };
   const expenses = useExpenses(filters, { limit: PAGE, offset });
   const withdrawals = useWithdrawals(filters, { limit: PAGE, offset }, isOwner && problem === null);
+  const waiting = useQueuedExpenses().pending.length;
   const qc = useQueryClient();
   const [voiding, setVoiding] = useState<{ kind: "gasto" | "retiro"; id: string } | null>(null);
   const [csvBusy, setCsvBusy] = useState(false);
@@ -126,7 +129,10 @@ function Gastos() {
       )}
 
       {tab === "gastos" ? (
-        <ExpenseForm today={today} methods={methods} />
+        <>
+          <ExpenseForm today={today} methods={methods} />
+          <QueuedExpenses methods={methods} />
+        </>
       ) : (
         <WithdrawalForm today={today} methods={methods} />
       )}
@@ -190,7 +196,10 @@ function Gastos() {
       {problem === null && tab === "gastos" && expenses.data && (
         <>
           {expenses.data.items.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No hay gastos en este período.</p>
+            // Con algo sin enviar, «no hay gastos» se leería como que no se guardó.
+            waiting === 0 && (
+              <p className="text-sm text-muted-foreground">No hay gastos en este período.</p>
+            )
           ) : (
             <ul className="divide-y rounded-lg border bg-card text-sm">
               {expenses.data.items.map((x) => (
