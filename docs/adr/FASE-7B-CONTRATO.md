@@ -120,7 +120,7 @@ La respuesta trae cada componente por separado, para que la pantalla muestre la 
 | R5 | **Nunca se duplica:** el mismo `Idempotency-Key` devuelve el mismo registro; con otro cuerpo, 409 `CONFLICT`. |
 | R6 | **Anular no borra:** el registro y su motivo quedan; solo dejan de contar. |
 | R7 | **Ningún `float`:** `grep` en costos y resultado da vacío; los CSV también van en centavos. |
-| R8 | **El reparto de propinas no rompe la bolsa:** repartido + sin repartir = bolsa; repartir más que la bolsa neta es 422. Cuenta el reparto vivo (pendiente o pagado) de períodos que se pisan, así que puede rechazar uno legítimo si dos períodos se tocan; se serializa por negocio (`pg_advisory_xact_lock`) para que dos pedidos en vuelo no pasen los dos. |
+| R8 | **El reparto de propinas no rompe la bolsa:** repartido + sin repartir = bolsa; repartir más que la bolsa neta es 422 `TIP_POOL_EXCEEDED`, con `available_cents` (lo que queda). Cuenta el reparto vivo (pendiente o pagado) de períodos que se pisan, así que puede rechazar uno legítimo si dos períodos se tocan; se serializa por negocio (`pg_advisory_xact_lock`) para que dos pedidos en vuelo no pasen los dos. |
 
 ---
 

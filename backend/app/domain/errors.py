@@ -44,6 +44,7 @@ class ErrorCode(StrEnum):
     CLOSING_EXISTS = "CLOSING_EXISTS"
     #: El medio de pago no está habilitado para egresos (`for_expense = false`) — FASE-7B §5.
     PAYMENT_METHOD_NOT_FOR_EXPENSE = "PAYMENT_METHOD_NOT_FOR_EXPENSE"
+    TIP_POOL_EXCEEDED = "TIP_POOL_EXCEEDED"
     VALIDATION_ERROR = "VALIDATION_ERROR"
     RATE_LIMITED = "RATE_LIMITED"
     INTERNAL_ERROR = "INTERNAL_ERROR"

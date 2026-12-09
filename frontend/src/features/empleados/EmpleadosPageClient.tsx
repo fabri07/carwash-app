@@ -5,6 +5,14 @@ import { useQueryClient } from "@tanstack/react-query";
 
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
@@ -53,6 +61,8 @@ function Personal() {
   const [paying, setPaying] = useState<StaffPayment | null>(null);
   const [voiding, setVoiding] = useState<StaffPayment | null>(null);
 
+  const [settled, setSettled] = useState(0);
+
   const refresh = () =>
     Promise.all([
       qc.invalidateQueries({ queryKey: empleadosKeys.all }),
@@ -85,6 +95,7 @@ function Personal() {
         today={today}
         employees={(employees.data?.items ?? []).filter((e) => e.active)}
         onSaved={refresh}
+        settled={settled}
       />
 
       <div className="space-y-3">
@@ -183,7 +194,10 @@ function Personal() {
             .filter((m) => m.for_expense)
             .map((m) => ({ id: m.id, label: m.label }))}
           onClose={() => setPaying(null)}
-          onPaid={refresh}
+          onPaid={() => {
+            setSettled((n) => n + 1);
+            return refresh();
+          }}
         />
       )}
       <ReasonDialog
@@ -201,6 +215,7 @@ function Personal() {
           } catch (e) {
             throw new Error(costosErrorMessage(e));
           }
+          setSettled((n) => n + 1);
           await refresh();
         }}
       />
@@ -355,65 +370,67 @@ function PayDialog({
   }
 
   return (
-    <form
-      onSubmit={(ev) => void confirm(ev)}
-      role="dialog"
-      aria-label={`Pagar a ${payment.employee_name}`}
-      className="space-y-3 rounded-xl border bg-card p-4"
-    >
-      <h2 className="text-lg font-semibold">
-        Pagar {formatARS(payment.amount_cents)} a {payment.employee_name}
-      </h2>
-      {methods.length === 0 ? (
-        <p role="status" className="text-sm">
-          Ningún medio de pago permite egresos: activalo en Configuración → Medios de pago.
-        </p>
-      ) : (
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div className="space-y-1">
-            <Label htmlFor={ids.method}>Sale de</Label>
-            <NativeSelect
-              id={ids.method}
-              value={chosen}
-              onChange={(e) => setMethod(e.target.value)}
+    <Dialog open onOpenChange={(open) => !open && !busy && onClose()}>
+      <DialogContent>
+        <form onSubmit={(ev) => void confirm(ev)} className="space-y-4">
+          <DialogHeader>
+            <DialogTitle>
+              Pagar {formatARS(payment.amount_cents)} a {payment.employee_name}
+            </DialogTitle>
+            <DialogDescription>Al confirmar, sale la plata del medio elegido.</DialogDescription>
+          </DialogHeader>
+          {methods.length === 0 ? (
+            <p role="status" className="text-sm">
+              Ningún medio de pago permite egresos: activalo en Configuración → Medios de pago.
+            </p>
+          ) : (
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-1">
+                <Label htmlFor={ids.method}>Sale de</Label>
+                <NativeSelect
+                  id={ids.method}
+                  value={chosen}
+                  onChange={(e) => setMethod(e.target.value)}
+                >
+                  {methods.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.label}
+                    </option>
+                  ))}
+                </NativeSelect>
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor={ids.date}>Fecha de pago</Label>
+                <Input
+                  id={ids.date}
+                  type="date"
+                  value={date}
+                  onChange={(e) => setDate(e.target.value)}
+                />
+              </div>
+            </div>
+          )}
+          {error && (
+            <p role="alert" className="text-sm font-medium text-destructive">
+              {error}
+            </p>
+          )}
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              className={cn(TOUCH_TARGET)}
+              disabled={busy}
+              onClick={onClose}
             >
-              {methods.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.label}
-                </option>
-              ))}
-            </NativeSelect>
-          </div>
-          <div className="space-y-1">
-            <Label htmlFor={ids.date}>Fecha de pago</Label>
-            <Input
-              id={ids.date}
-              type="date"
-              value={date}
-              onChange={(e) => setDate(e.target.value)}
-            />
-          </div>
-        </div>
-      )}
-      {error && (
-        <p role="alert" className="text-sm font-medium text-destructive">
-          {error}
-        </p>
-      )}
-      <div className="flex gap-2">
-        <Button
-          type="button"
-          variant="outline"
-          className={cn(TOUCH_TARGET)}
-          disabled={busy}
-          onClick={onClose}
-        >
-          Volver
-        </Button>
-        <Button type="submit" className={cn(TOUCH_TARGET)} disabled={busy || !chosen}>
-          Confirmar pago
-        </Button>
-      </div>
-    </form>
+              Volver
+            </Button>
+            <Button type="submit" className={cn(TOUCH_TARGET)} disabled={busy || !chosen}>
+              Confirmar pago
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 }

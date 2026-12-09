@@ -75,7 +75,7 @@ export function ExpenseForm({ today, methods }: { today: string; methods: Method
   if (methods.length > 0 && apt.length === 0) {
     return (
       <p role="status" className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm">
-        Ningún medio de pago está habilitado para egresos. Activá «Permite egresos» en{" "}
+        Ningún medio de pago está habilitado para egresos. Activá «Sirve para pagar gastos» en{" "}
         <Link href="/configuracion" className="font-medium underline">
           Configuración → Medios de pago
         </Link>{" "}

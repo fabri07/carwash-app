@@ -2420,6 +2420,7 @@
           "PLATE_TAKEN",
           "CLOSING_EXISTS",
           "PAYMENT_METHOD_NOT_FOR_EXPENSE",
+          "TIP_POOL_EXCEEDED",
           "VALIDATION_ERROR",
           "RATE_LIMITED",
           "INTERNAL_ERROR"
@@ -3679,6 +3680,10 @@
             "format": "uuid",
             "title": "Payment Method Id",
             "type": "string"
+          },
+          "refunds_cents": {
+            "title": "Refunds Cents",
+            "type": "integer"
           }
         },
         "required": [
@@ -3687,6 +3692,7 @@
           "label",
           "entries_cents",
           "exits_cents",
+          "refunds_cents",
           "net_cents",
           "commission_cents",
           "net_after_commission_cents",
@@ -8589,6 +8595,57 @@
           "net_cents"
         ],
         "title": "TipMethodResponse",
+        "type": "object"
+      },
+      "TipPoolExceededDetail": {
+        "properties": {
+          "available_cents": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Available Cents"
+          },
+          "code": {
+            "$ref": "#/components/schemas/ErrorCode"
+          },
+          "field": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Field"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "TipPoolExceededDetail",
+        "type": "object"
+      },
+      "TipPoolExceededResponse": {
+        "properties": {
+          "detail": {
+            "$ref": "#/components/schemas/TipPoolExceededDetail"
+          }
+        },
+        "required": [
+          "detail"
+        ],
+        "title": "TipPoolExceededResponse",
         "type": "object"
       },
       "TipsBagResponse": {
@@ -14802,11 +14859,11 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "$ref": "#/components/schemas/TipPoolExceededResponse"
                 }
               }
             },
-            "description": "Validation Error"
+            "description": "Unprocessable Entity"
           }
         },
         "summary": "Create Staff Payment",
@@ -14907,11 +14964,11 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "$ref": "#/components/schemas/TipPoolExceededResponse"
                 }
               }
             },
-            "description": "Validation Error"
+            "description": "Unprocessable Entity"
           }
         },
         "summary": "Pay Staff Payment",

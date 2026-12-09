@@ -30,10 +30,13 @@ export function StaffPaymentForm({
   today,
   employees,
   onSaved,
+  settled,
 }: {
   today: string;
   employees: { id: string; name: string }[];
   onSaved: () => Promise<unknown>;
+  /** Cambia cuando un pago se marca pagado o se anula: el aviso de «pendiente» ya no vale. */
+  settled: number;
 }) {
   const stable = useStableKey("pago-personal");
   const [notice, setNotice] = useState<string | null>(null);
@@ -48,6 +51,7 @@ export function StaffPaymentForm({
       is_tip_share: false,
     },
   });
+  useEffect(() => setNotice(null), [settled]);
   const { onSubmit, formError } = useFormSubmit(form, async (v) => {
     setNotice(null);
     try {

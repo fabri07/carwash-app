@@ -59,6 +59,8 @@ class MethodCashResponse(CamelModel):
     label: str
     entries_cents: int
     exits_cents: int
+    #: Parte de `exits_cents` que es plata devuelta a clientes.
+    refunds_cents: int
     net_cents: int
     commission_cents: int
     net_after_commission_cents: int
@@ -72,6 +74,7 @@ class MethodCashResponse(CamelModel):
             label=m.label,
             entries_cents=m.entries_cents,
             exits_cents=m.exits_cents,
+            refunds_cents=m.refunds_cents,
             net_cents=m.net_cents,
             commission_cents=m.commission_cents,
             net_after_commission_cents=m.net_after_commission_cents,
