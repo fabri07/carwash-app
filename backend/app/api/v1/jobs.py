@@ -27,6 +27,7 @@ from app.api.v1.errors import IDEMPOTENT_RESPONSES, ApiError, forbidden
 from app.api.v1.pagination import Paginacion
 from app.application.services._payments import PaymentInput
 from app.application.services.booking_inbox_service import BookingInboxService
+from app.application.services.customer_service import CustomerService
 from app.application.services.errors import (
     BlockedError,
     IdempotencyKeyReusedError,
@@ -34,6 +35,7 @@ from app.application.services.errors import (
 )
 from app.application.services.job_service import JobService, RetroPayment
 from app.application.services.operation_service import (
+    NO_NAME,
     ManualDeposit,
     OperationService,
 )
@@ -48,9 +50,11 @@ from app.domain.exceptions import (
     InvalidTransition,
 )
 from app.domain.permissions import Permission
+from app.domain.roles import Role
 from app.persistence.models.user import User
 from app.schemas.bookings import BookingSummary
 from app.schemas.common import PaginatedResponse
+from app.schemas.loyalty import ApplyRewardBody, AssignCustomerBody, RemoveRewardBody
 from app.schemas.operation import (
     CancelDelayBody,
     ChargeAndDeliverBody,
@@ -360,6 +364,83 @@ async def charge_and_deliver(
             reference=body.reference,
             tip_amount_cents=body.tip.amount_cents if body.tip else None,
             tip_payment_method_id=body.tip.payment_method_id if body.tip else None,
+        )
+    )
+    return await _response(session, user, id)
+
+
+# ── Premios y cliente (F7C) ──────────────────────────────────────────────────
+
+
+@router.post("/{id}/reward", response_model=JobResponse, responses=ACTION_RESPONSES)
+async def apply_reward(
+    id: uuid.UUID,
+    body: ApplyRewardBody,
+    session: DbSession,
+    user: CashierUser,
+    idempotency_key: RequiredKey,
+) -> JobResponse:
+    """Canjea un premio antes de cobrar: uno por trabajo. Si cubre todo, pasa a `COBRADO`."""
+    await guard_operation(
+        _jobs(session, user).apply_reward(
+            id,
+            code=body.code,
+            reward_id=body.reward_id,
+            idempotency_key=idempotency_key,
+            occurred_at=body.occurred_at,
+        )
+    )
+    return await _response(session, user, id)
+
+
+@router.post("/{id}/reward/remove", response_model=JobResponse, responses=ACTION_RESPONSES)
+async def remove_reward(
+    id: uuid.UUID,
+    body: RemoveRewardBody,
+    session: DbSession,
+    user: CashierUser,
+    idempotency_key: RequiredKey,
+) -> JobResponse:
+    """Deshace el canje. Con el trabajo ya cobrado, solo el dueño y con motivo."""
+    await guard_operation(
+        _jobs(session, user).remove_reward(
+            id,
+            idempotency_key=idempotency_key,
+            occurred_at=body.occurred_at,
+            is_owner=user.role == Role.OWNER,
+            reason=body.reason,
+        )
+    )
+    return await _response(session, user, id)
+
+
+@router.post("/{id}/customer", response_model=JobResponse, responses=ACTION_RESPONSES)
+async def assign_customer(
+    id: uuid.UUID,
+    body: AssignCustomerBody,
+    session: DbSession,
+    user: OperatorUser,
+    idempotency_key: RequiredKey,
+) -> JobResponse:
+    """Pone el cliente de un trabajo (existente, o nuevo por nombre y teléfono) para que sume.
+    Cambiar uno ya puesto es del dueño y con motivo."""
+    customer_id = body.customer_id
+    if customer_id is None:
+        await guard_operation(_jobs(session, user).history(id))  # 404 antes de crear a nadie
+        resolution = await guard_operation(
+            CustomerService(session, user.tenant_id, user.id).resolve_by_phone(
+                body.phone, name=(body.name or "").strip() or NO_NAME
+            )
+        )
+        customer_id = resolution.customer.id
+    await guard_operation(
+        _jobs(session, user).assign_customer(
+            id,
+            customer_id,
+            idempotency_key=idempotency_key,
+            occurred_at=body.occurred_at,
+            is_owner=user.role == Role.OWNER,
+            reason=body.reason,
         )
     )
     return await _response(session, user, id)

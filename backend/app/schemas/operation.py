@@ -25,6 +25,7 @@ from app.domain.enums import (
     JobEventType,
     JobStatus,
     PricingMode,
+    RewardKind,
 )
 from app.persistence.models.customer import Customer
 from app.persistence.models.job import JobEvent, JobInspection
@@ -114,7 +115,8 @@ class ChargeAndDeliverBody(OccurredBody):
     `amount_cents` ausente = el saldo completo; si viene, tiene que ser exactamente el saldo.
     """
 
-    payment_method_id: uuid.UUID
+    #: Se puede omitir solo con el saldo en 0 (pagado con la seña o con un premio).
+    payment_method_id: uuid.UUID | None = None
     amount_cents: Amount | None = None
     reference: Reference | None = None
     tip: TipInput | None = None
@@ -248,6 +250,17 @@ class InspectionResponse(CamelModel):
         )
 
 
+class JobReward(CamelModel):
+    """El premio canjeado en el trabajo."""
+
+    id: uuid.UUID
+    code: str
+    kind: RewardKind
+    reward_value: int | None
+    reward_service_id: uuid.UUID | None
+    reward_text: str | None
+
+
 class JobResponse(CamelModel):
     id: uuid.UUID
     status: JobStatus
@@ -271,6 +284,9 @@ class JobResponse(CamelModel):
     base_price_cents: int
     surcharge_cents: int
     discount_cents: int
+    #: Lo que descuenta el premio canjeado (ya restado de `total_cents`).
+    reward_discount_cents: int
+    reward: JobReward | None
     total_cents: int
     #: Pagado neto vivo (señas y saldos, menos devoluciones).
     paid_cents: int
@@ -319,6 +335,8 @@ class JobResponse(CamelModel):
             base_price_cents=j.base_price_cents,
             surcharge_cents=j.surcharge_cents,
             discount_cents=j.discount_cents,
+            reward_discount_cents=j.reward_discount_cents,
+            reward=JobReward.model_validate(d.reward) if d.reward is not None else None,
             total_cents=d.total_cents,
             paid_cents=d.paid_cents,
             balance_due_cents=d.balance_due_cents,

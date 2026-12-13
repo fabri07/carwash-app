@@ -29,6 +29,7 @@ from app.application.services._base import ServiceBase
 from app.application.services.agenda_service import LocalRange
 from app.application.services.booking_inbox_service import BookingInboxService
 from app.application.services.job_service import RetroPayment
+from app.application.services.loyalty_reports import LoyaltyReportService
 from app.application.services.loyalty_service import LoyaltyService, PromoRule
 from app.application.services.operation_service import ManualDeposit
 from app.domain.enums import (
@@ -132,6 +133,10 @@ def _regla(servicio: uuid.UUID, *, premio: uuid.UUID | None = None) -> PromoRule
         reward_kind=RewardKind.SERVICIO_GRATIS,
         reward_service_id=premio or servicio,
     )
+
+
+def reportes(lv: Lavadero) -> LoyaltyReportService:
+    return LoyaltyReportService(lv.session, lv.tenant_id, lv.owner_id)
 
 
 async def _vale(lv: Lavadero) -> Any:
@@ -1413,6 +1418,32 @@ INTENTOS: dict[str, Intento] = {
         "rewards",
         lambda lv, ib, x: fidelidad(lv).void_reward(x, reason="x"),
         "LoyaltyService.void_reward",
+    ),
+    "loyalty_report.summary": Intento(
+        "promo",
+        "loyalty_promos",
+        lambda lv, ib, x: reportes(lv).summary(promo_id=x, date_from=T.date(), date_to=T.date()),
+        "LoyaltyReportService.summary",
+    ),
+    "loyalty_report.customers": Intento(
+        "promo",
+        "loyalty_promos",
+        lambda lv, ib, x: reportes(lv).customers("TODOS", promo_id=x, limit=10, offset=0),
+        "LoyaltyReportService.customers",
+    ),
+    "loyalty_report.rewards": Intento(
+        "promo",
+        "loyalty_promos",
+        lambda lv, ib, x: reportes(lv).rewards(promo_id=x, limit=10, offset=0),
+        "LoyaltyReportService.rewards",
+    ),
+    "loyalty_report.stamped_jobs": Intento(
+        "promo",
+        "loyalty_promos",
+        lambda lv, ib, x: reportes(lv).stamped_jobs(
+            promo_id=x, date_from=T.date(), date_to=T.date(), limit=10, offset=0
+        ),
+        "LoyaltyReportService.stamped_jobs",
     ),
 }
 

@@ -320,6 +320,42 @@ class LoyaltyLedger(ServiceBase):
             for p in periods.all()
         )
 
+    async def _job_facts(self, job: Job) -> tuple[int, int, list[Item], uuid.UUID | None]:
+        """(total acordado, saldo, servicios, servicio regalado por un premio)."""
+        total = total_agreed(
+            job.base_price_cents,
+            job.surcharge_cents,
+            job.discount_cents,
+            job.reward_discount_cents,
+        )
+        payments = await self._session.scalars(
+            select(Payment).where(
+                Payment.tenant_id == self._tenant_id,
+                Payment.job_id == job.id,
+                Payment.voided_at.is_(None),
+                Payment.kind.in_(SERVICE_PAYMENT_KINDS),
+            )
+        )
+        balance = balance_due(total, [(p.kind, p.amount_cents, False) for p in payments.all()])
+        rows = await self._session.scalars(
+            select(JobItem).where(
+                JobItem.tenant_id == self._tenant_id,
+                JobItem.job_id == job.id,
+                JobItem.voided_at.is_(None),
+            )
+        )
+        items = [Item(i.service_id, i.price_cents) for i in rows.all()]
+        freed = await self._session.scalar(
+            select(Reward.reward_service_id).where(
+                Reward.tenant_id == self._tenant_id,
+                Reward.job_id == job.id,
+                Reward.voided_at.is_(None),
+                Reward.status == RewardStatus.CANJEADO,
+                Reward.kind == RewardKind.SERVICIO_GRATIS,
+            )
+        )
+        return total, balance, items, freed
+
     async def sync(self, job: Job) -> None:
         current = await self._job_entries(job.id)
         if job.customer_id is None and not current:
@@ -345,43 +381,8 @@ class LoyaltyLedger(ServiceBase):
             await self._lock_customer(customer)
         current = await self._job_entries(job.id)  # releído con el candado tomado
 
-        total = total_agreed(
-            job.base_price_cents,
-            job.surcharge_cents,
-            job.discount_cents,
-            job.reward_discount_cents,
-        )
-        payments = await self._session.scalars(
-            select(Payment).where(
-                Payment.tenant_id == self._tenant_id,
-                Payment.job_id == job.id,
-                Payment.voided_at.is_(None),
-                Payment.kind.in_(SERVICE_PAYMENT_KINDS),
-            )
-        )
-        balance = balance_due(total, [(p.kind, p.amount_cents, False) for p in payments.all()])
+        total, balance, items, freed = await self._job_facts(job)
         qualifies = job.customer_id is not None and job.status in _PAID_STATUSES and balance <= 0
-        items = [
-            Item(i.service_id, i.price_cents)
-            for i in (
-                await self._session.scalars(
-                    select(JobItem).where(
-                        JobItem.tenant_id == self._tenant_id,
-                        JobItem.job_id == job.id,
-                        JobItem.voided_at.is_(None),
-                    )
-                )
-            ).all()
-        ]
-        freed = await self._session.scalar(
-            select(Reward.reward_service_id).where(
-                Reward.tenant_id == self._tenant_id,
-                Reward.job_id == job.id,
-                Reward.voided_at.is_(None),
-                Reward.status == RewardStatus.CANJEADO,
-                Reward.kind == RewardKind.SERVICIO_GRATIS,
-            )
-        )
         day = await self.local_day(job.arrived_at)
 
         for promo in promos:

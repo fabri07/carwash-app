@@ -400,3 +400,51 @@ async def test_la_regla_exige_los_datos_de_su_premio(lav):
         await _promo(lav, threshold=0)
     with pytest.raises(NotFoundError):
         await _promo(lav, service_ids=frozenset({uuid.uuid4()}))
+
+
+# --- §3: el premio en los totales ------------------------------------------------
+
+
+async def _con_descuento_de_premio(lav: Lavadero, value: int = 500_000):
+    vale = await _fid(lav).grant_reward(
+        customer_id=lav.cliente, kind=RewardKind.MONTO, value=value, reason="x"
+    )
+    return await _canjear(lav, await _trabajo(lav), vale)
+
+
+async def test_el_detalle_la_caja_y_la_ficha_usan_el_total_con_premio(lav):
+    job = await _con_descuento_de_premio(lav)
+    esperado = PRECIO_FIJO - 500_000
+    detalle = await lav.operacion.job_detail(job.id)
+    assert (detalle.total_cents, detalle.balance_due_cents) == (esperado, esperado)
+    dia = await lav.caja.day(T.date())
+    assert (dia.invoiced_cents, dia.pending_cents) == (esperado, esperado)
+    deudas = await lav.caja.debts(limit=50, offset=0)
+    assert [d.row.balance_cents for d in deudas.lines] == [esperado]
+    ficha = await lav.crm.get(lav.cliente)
+    assert ficha.stats.debt_cents == esperado
+
+
+async def test_cobrar_y_entregar_con_saldo_cero_no_pide_medio_de_pago(lav):
+    vale = await _fid(lav).grant_reward(
+        customer_id=lav.cliente, kind=RewardKind.PORCENTAJE, value=10_000, reason="x"
+    )
+    job = await _canjear(lav, await _trabajo(lav), vale)
+    job = await lav.jobs.charge_and_deliver(job.id, idempotency_key=_k(), occurred_at=T)
+    assert job.status == JobStatus.RETIRADO
+
+
+async def test_cobrar_y_entregar_con_saldo_exige_el_medio(lav):
+    job = await _trabajo(lav)
+    with pytest.raises(GuardFailedError):
+        await lav.jobs.charge_and_deliver(job.id, idempotency_key=_k(), occurred_at=T)
+
+
+async def test_un_trabajo_gratis_no_habilita_retirar_con_deuda(lav):
+    vale = await _fid(lav).grant_reward(
+        customer_id=lav.cliente, kind=RewardKind.PORCENTAJE, value=10_000, reason="x"
+    )
+    await _canjear(lav, await _trabajo(lav), vale)
+    deudor = await _trabajo(lav)
+    with pytest.raises(GuardFailedError):
+        await lav.jobs.pick_up(deudor.id, idempotency_key=_k(), occurred_at=T)

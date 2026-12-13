@@ -27,6 +27,10 @@ ESPERADO = {
     # F7 (FASE-7-CONTRATO §3.1): la propina y "cobrar y entregar" son cobros.
     ("POST", "/v1/jobs/{id}/tips"): Permission.COBROS_REGISTRAR,
     ("POST", "/v1/jobs/{id}/charge-and-deliver"): Permission.COBROS_REGISTRAR,
+    # F7C (FASE-7C-CONTRATO §4): canjear es parte de cobrar; asignar el cliente, de operar.
+    ("POST", "/v1/jobs/{id}/reward"): Permission.COBROS_REGISTRAR,
+    ("POST", "/v1/jobs/{id}/reward/remove"): Permission.COBROS_REGISTRAR,
+    ("POST", "/v1/jobs/{id}/customer"): Permission.JOBS_OPERAR,
     ("POST", "/v1/bookings/manual"): Permission.TURNOS_GESTIONAR,
     ("GET", "/v1/agenda/day"): Permission.AGENDA_VER,
 }

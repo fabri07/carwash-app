@@ -200,7 +200,12 @@ class CashRepository:
 
     @staticmethod
     def _total() -> ColumnElement[int]:
-        return Job.base_price_cents + Job.surcharge_cents - Job.discount_cents
+        return (
+            Job.base_price_cents
+            + Job.surcharge_cents
+            - Job.discount_cents
+            - Job.reward_discount_cents
+        )
 
     def _paid_per_job(self, tenant_id: uuid.UUID) -> Subquery:
         """Lo pagado neto vivo de cada job: solo pagos del servicio (M4), la devolución resta."""

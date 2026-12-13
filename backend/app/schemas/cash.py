@@ -260,7 +260,9 @@ class DebtResponse(CamelModel):
             customer_id=j.customer_id,
             customer_name=d.customer_name,
             vehicle_plate=d.plate,
-            total_cents=j.base_price_cents + j.surcharge_cents - j.discount_cents,
+            total_cents=(
+                j.base_price_cents + j.surcharge_cents - j.discount_cents - j.reward_discount_cents
+            ),
             paid_cents=d.row.paid_cents,
             balance_cents=d.row.balance_cents,
         )

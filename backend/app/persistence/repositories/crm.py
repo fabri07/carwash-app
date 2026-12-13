@@ -70,7 +70,9 @@ def folded(column: Any) -> ColumnElement[str]:
 
 
 def _total() -> ColumnElement[int]:
-    return Job.base_price_cents + Job.surcharge_cents - Job.discount_cents
+    return (
+        Job.base_price_cents + Job.surcharge_cents - Job.discount_cents - Job.reward_discount_cents
+    )
 
 
 class CrmRepository:

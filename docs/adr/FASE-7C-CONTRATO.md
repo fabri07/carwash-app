@@ -158,11 +158,18 @@ ajeno 404; permiso faltante 403. Colecciones paginadas (ADR-0006).
 | `POST /jobs/{id}/reward`, `POST /jobs/{id}/reward/remove` | §1.4 | 7C.1 |
 | `POST /jobs/{id}/customer` (asignar o crear; cambiar uno ya puesto: dueño con motivo) | `JOBS_OPERAR` | 7C.1 |
 | `GET /loyalty/summary?promo_id=&from=&to=` | `REPORTES_VER` | 7C.1 |
+| `GET /loyalty/summary/jobs?promo_id=&from=&to=` | `REPORTES_VER` y `CLIENTES_VER` (lleva nombres) | 7C.1 |
 | `GET/POST /loyalty/raffles`, `GET …/{id}/entries`, `POST …/{id}/draw` | dueño | 7C.3 |
 | `GET/PUT /whatsapp/account`, `GET /notifications`, `POST /notifications/{id}/retry`, `PUT /customers/{id}/consent` | dueño; consentimiento `CLIENTES_EDITAR` | 7C.4 |
 | `GET /loyalty/cards/{id}/image.png` | `CLIENTES_VER` | 7C.4 |
 | `GET/POST /public/whatsapp/{webhook_key}` | firma de Meta | 7C.4 |
 | `GET/POST /loyalty/campaigns`, `POST …/preview`, `…/{id}/send`, `…/{id}/cancel`, `GET …/{id}` | dueño | 7C.5 |
+
+**Filtros** (enmienda de 7C.1): `/loyalty/customers?filter=` admite `TODOS`, `CON_TARJETA`, `A_UNO`,
+`VUELVEN` (con `from`/`to`), `INACTIVOS` y `POR_VENCER` (con `days`, 30 por defecto);
+`/loyalty/rewards?status=` admite `DISPONIBLE`, `CANJEADO`, `ANULADO` y `VENCIDO` (derivado). Una
+**visita** es un trabajo con cliente que no se canceló por demora. La lista de «plata de trabajos que
+sumaron» es `/loyalty/summary/jobs`.
 
 ### Resumen: definiciones
 

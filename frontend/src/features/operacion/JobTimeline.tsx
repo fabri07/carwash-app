@@ -18,6 +18,9 @@ const EVENT_LABELS: Record<JobEvent["event_type"], string> = {
   PAYMENT_VOIDED: "Cobro anulado",
   INSPECTION_RECORDED: "Recepción registrada",
   PRICE_ADJUSTED: "Precio ajustado",
+  REWARD_APPLIED: "Premio canjeado",
+  REWARD_REMOVED: "Premio quitado",
+  CUSTOMER_ASSIGNED: "Cliente asignado",
 };
 
 /**

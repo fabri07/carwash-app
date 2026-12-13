@@ -17,6 +17,8 @@ from datetime import UTC, date, datetime, timedelta
 from typing import Literal
 from zoneinfo import ZoneInfo
 
+from sqlalchemy import select
+
 from app.application.services._base import ServiceBase, as_aware, require_instant, require_key
 from app.application.services._payments import PaymentInput
 from app.application.services.agenda_service import LocalRange, check_day
@@ -39,6 +41,7 @@ from app.persistence.models.agenda import Booking, BookingItem
 from app.persistence.models.catalog import Resource
 from app.persistence.models.customer import Customer, Vehicle
 from app.persistence.models.job import Job, JobInspection, JobItem
+from app.persistence.models.loyalty import Reward
 from app.persistence.models.money import Payment
 from app.persistence.models.tenant import Tenant
 from app.persistence.repositories.agenda import BookingRepository
@@ -129,6 +132,8 @@ class JobDetail:
     tolerance_min: int
     cancel_delay_from: datetime | None
     inspection: JobInspection | None
+    #: El premio canjeado en el trabajo, si hay.
+    reward: Reward | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -238,7 +243,12 @@ class OperationService(ServiceBase):
         if job.finished_at is not None and job.scheduled_at is None:
             # Un walk-in o una carga retrospectiva dura lo que duró de verdad.
             end = max(as_aware(job.finished_at), start)
-        total = total_agreed(job.base_price_cents, job.surcharge_cents, job.discount_cents)
+        total = total_agreed(
+            job.base_price_cents,
+            job.surcharge_cents,
+            job.discount_cents,
+            job.reward_discount_cents,
+        )
         pay = [(p.kind, p.amount_cents, p.voided_at is not None) for p in payments.get(job.id, [])]
         return DayEntry(
             kind="JOB",
@@ -296,8 +306,20 @@ class OperationService(ServiceBase):
         )
         vehicles = await inbox.vehicles({job.vehicle_id}, self._tenant_id)
         payments = await PaymentRepository(self._session).list_for_job(job.id, self._tenant_id)
-        total = total_agreed(job.base_price_cents, job.surcharge_cents, job.discount_cents)
+        total = total_agreed(
+            job.base_price_cents,
+            job.surcharge_cents,
+            job.discount_cents,
+            job.reward_discount_cents,
+        )
         lines = [(p.kind, p.amount_cents, p.voided_at is not None) for p in payments]
+        reward: Reward | None = await self._session.scalar(
+            select(Reward).where(
+                Reward.tenant_id == self._tenant_id,
+                Reward.job_id == job.id,
+                Reward.voided_at.is_(None),
+            )
+        )
         booking = (
             (await inbox.by_ids([job.booking_id], self._tenant_id, include_voided=True)).get(
                 job.booking_id
@@ -321,6 +343,7 @@ class OperationService(ServiceBase):
             inspection=await JobInspectionRepository(self._session).find_by_job(
                 job.id, self._tenant_id
             ),
+            reward=reward,
         )
 
     # ── Turno "solo a mano" ───────────────────────────────────────────────────

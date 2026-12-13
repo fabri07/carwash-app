@@ -906,6 +906,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/customers/{id}/loyalty": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Customer Loyalty
+         * @description Las tarjetas y premios de un cliente.
+         */
+        get: operations["get_customer_loyalty_v1_customers__id__loyalty_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/customers/{id}/loyalty/adjust": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Adjust Stamps
+         * @description Carga o quita sellos a mano, con motivo (las tarjetas en papel, por ejemplo).
+         */
+        post: operations["adjust_stamps_v1_customers__id__loyalty_adjust_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/customers/{id}/loyalty/recalculate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Recalculate Stamps
+         * @description Vuelve a mirar los trabajos del cliente y agrega las diferencias. No reconstruye.
+         */
+        post: operations["recalculate_stamps_v1_customers__id__loyalty_recalculate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/customers/{id}/vehicles": {
         parameters: {
             query?: never;
@@ -1294,6 +1354,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/jobs/{id}/customer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Assign Customer
+         * @description Pone el cliente de un trabajo (existente, o nuevo por nombre y teléfono) para que sume.
+         *     Cambiar uno ya puesto es del dueño y con motivo.
+         */
+        post: operations["assign_customer_v1_jobs__id__customer_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/jobs/{id}/events": {
         parameters: {
             query?: never;
@@ -1420,6 +1501,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/jobs/{id}/reward": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Apply Reward
+         * @description Canjea un premio antes de cobrar: uno por trabajo. Si cubre todo, pasa a `COBRADO`.
+         */
+        post: operations["apply_reward_v1_jobs__id__reward_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/jobs/{id}/reward/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Remove Reward
+         * @description Deshace el canje. Con el trabajo ya cobrado, solo el dueño y con motivo.
+         */
+        post: operations["remove_reward_v1_jobs__id__reward_remove_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/jobs/{id}/start": {
         parameters: {
             query?: never;
@@ -1455,6 +1576,222 @@ export interface paths {
          *     **no** cambia el total, el saldo ni el estado del job. Con el trabajo terminado.
          */
         post: operations["record_tip_v1_jobs__id__tips_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/loyalty/customers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Loyalty Customers
+         * @description Avance por cliente. `VUELVEN` pide `from` y `to`; `INACTIVOS` y `POR_VENCER`, `days`.
+         */
+        get: operations["list_loyalty_customers_v1_loyalty_customers_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/loyalty/promos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Promos
+         * @description Las promos (las eliminadas no salen), con su regla vigente.
+         */
+        get: operations["list_promos_v1_loyalty_promos_get"];
+        put?: never;
+        /** Create Promo */
+        post: operations["create_promo_v1_loyalty_promos_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/loyalty/promos/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update Promo
+         * @description Cambiar la regla crea una versión: las tarjetas empezadas siguen con la anterior.
+         */
+        patch: operations["update_promo_v1_loyalty_promos__id__patch"];
+        trace?: never;
+    };
+    "/v1/loyalty/promos/{id}/activate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Activate Promo */
+        post: operations["activate_promo_v1_loyalty_promos__id__activate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/loyalty/promos/{id}/deactivate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Deactivate Promo
+         * @description No suma más; los premios ya ganados siguen valiendo.
+         */
+        post: operations["deactivate_promo_v1_loyalty_promos__id__deactivate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/loyalty/promos/{id}/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Delete Promo
+         * @description La saca de la lista y descarta las tarjetas a medias. El historial queda.
+         */
+        post: operations["delete_promo_v1_loyalty_promos__id__delete_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/loyalty/rewards": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Rewards */
+        get: operations["list_rewards_v1_loyalty_rewards_get"];
+        put?: never;
+        /**
+         * Grant Reward
+         * @description Un regalo a un cliente, o un vale para canjear con el código.
+         */
+        post: operations["grant_reward_v1_loyalty_rewards_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/loyalty/rewards/lookup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lookup Reward
+         * @description El premio de un código, para canjearlo al cobrar.
+         */
+        get: operations["lookup_reward_v1_loyalty_rewards_lookup_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/loyalty/rewards/{id}/void": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Void Reward */
+        post: operations["void_reward_v1_loyalty_rewards__id__void_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/loyalty/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Summary
+         * @description Cada número tiene su lista y coincide con ella (definiciones en el contrato §4).
+         */
+        get: operations["summary_v1_loyalty_summary_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/loyalty/summary/jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Stamped Jobs
+         * @description Los trabajos que forman la «plata de trabajos que sumaron».
+         */
+        get: operations["stamped_jobs_v1_loyalty_summary_jobs_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2149,6 +2486,52 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AdjustBody */
+        AdjustBody: {
+            /** Delta */
+            delta: number;
+            /**
+             * Promo Id
+             * Format: uuid
+             */
+            promo_id: string;
+            /** Reason */
+            reason: string;
+        };
+        /**
+         * ApplyRewardBody
+         * @description Por código (vale o premio dictado) o por id (elegido de la lista del cliente).
+         */
+        ApplyRewardBody: {
+            /** Code */
+            code?: string | null;
+            /**
+             * Occurred At
+             * Format: date-time
+             */
+            occurred_at: string;
+            /** Reward Id */
+            reward_id?: string | null;
+        };
+        /**
+         * AssignCustomerBody
+         * @description Un cliente existente (`customer_id`) o uno por nombre y teléfono.
+         */
+        AssignCustomerBody: {
+            /** Customer Id */
+            customer_id?: string | null;
+            /** Name */
+            name?: string | null;
+            /**
+             * Occurred At
+             * Format: date-time
+             */
+            occurred_at: string;
+            /** Phone */
+            phone?: string | null;
+            /** Reason */
+            reason?: string | null;
+        };
         /** AvailabilityResponse */
         AvailabilityResponse: {
             /**
@@ -2586,6 +2969,39 @@ export interface components {
              */
             updated_at: string;
         };
+        /** CardResponse */
+        CardResponse: {
+            /**
+             * Card Id
+             * Format: uuid
+             */
+            card_id: string;
+            /** Completed */
+            completed: boolean;
+            earn_type: components["schemas"]["EarnType"];
+            /** Expired */
+            expired: boolean;
+            /** Expires On */
+            expires_on: string | null;
+            /** Needs Review */
+            needs_review: boolean;
+            /**
+             * Opened On
+             * Format: date
+             */
+            opened_on: string;
+            /** Progress */
+            progress: number;
+            /**
+             * Promo Id
+             * Format: uuid
+             */
+            promo_id: string;
+            /** Promo Name */
+            promo_name: string;
+            /** Threshold */
+            threshold: number;
+        };
         /** CashDayResponse */
         CashDayResponse: {
             /** Arrears Cents */
@@ -2673,11 +3089,8 @@ export interface components {
              * Format: date-time
              */
             occurred_at: string;
-            /**
-             * Payment Method Id
-             * Format: uuid
-             */
-            payment_method_id: string;
+            /** Payment Method Id */
+            payment_method_id?: string | null;
             /** Reference */
             reference?: string | null;
             tip?: components["schemas"]["TipInput"] | null;
@@ -2772,6 +3185,13 @@ export interface components {
             notes?: string | null;
             /** Phone */
             phone?: string | null;
+        };
+        /** CustomerLoyaltyResponse */
+        CustomerLoyaltyResponse: {
+            /** Cards */
+            cards: components["schemas"]["CardResponse"][];
+            /** Rewards */
+            rewards: components["schemas"]["RewardResponse"][];
         };
         /**
          * CustomerPatchBody
@@ -2952,6 +3372,11 @@ export interface components {
             /** Vehicle Plate */
             vehicle_plate: string | null;
         };
+        /** DeletedPromoResponse */
+        DeletedPromoResponse: {
+            /** Discarded Cards */
+            discarded_cards: number;
+        };
         /** DepositCaseResponse */
         DepositCaseResponse: {
             booking: components["schemas"]["BookingSummary"];
@@ -2970,6 +3395,12 @@ export interface components {
          * @enum {string}
          */
         DirtLevel: "NORMAL" | "INTENSA" | "BARRO" | "ARENA" | "PELOS_DE_MASCOTA" | "TRABAJO_ESPECIAL";
+        /**
+         * EarnType
+         * @description Cómo se gana el premio de una promo (FASE-7C-CONTRATO D7C-1).
+         * @enum {string}
+         */
+        EarnType: "VISITAS" | "GASTO";
         /** EmployeeBody */
         EmployeeBody: {
             /** Name */
@@ -3093,6 +3524,27 @@ export interface components {
             family: string | null;
             /** Name */
             name: string;
+        };
+        /** GrantRewardBody */
+        GrantRewardBody: {
+            /** Customer Id */
+            customer_id?: string | null;
+            /** Expires On */
+            expires_on?: string | null;
+            kind: components["schemas"]["RewardKind"];
+            /** Reason */
+            reason: string;
+            /** Service Id */
+            service_id?: string | null;
+            /** Text */
+            text?: string | null;
+            /**
+             * Transferable
+             * @default false
+             */
+            transferable: boolean;
+            /** Value */
+            value?: number | null;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -3250,7 +3702,7 @@ export interface components {
          * JobEventType
          * @enum {string}
          */
-        JobEventType: "JOB_RECEIVED" | "JOB_STARTED" | "JOB_FINISHED" | "JOB_SETTLED" | "JOB_PICKED_UP" | "JOB_CANCELLED_DELAY" | "DEPOSIT_RETAINED" | "DEPOSIT_RETENTION_REVERSED" | "PAYMENT_RECORDED" | "PAYMENT_VOIDED" | "INSPECTION_RECORDED" | "PRICE_ADJUSTED";
+        JobEventType: "JOB_RECEIVED" | "JOB_STARTED" | "JOB_FINISHED" | "JOB_SETTLED" | "JOB_PICKED_UP" | "JOB_CANCELLED_DELAY" | "DEPOSIT_RETAINED" | "DEPOSIT_RETENTION_REVERSED" | "PAYMENT_RECORDED" | "PAYMENT_VOIDED" | "INSPECTION_RECORDED" | "PRICE_ADJUSTED" | "REWARD_APPLIED" | "REWARD_REMOVED" | "CUSTOMER_ASSIGNED";
         /** JobResponse */
         JobResponse: {
             /** Arrival Delay Min */
@@ -3293,6 +3745,9 @@ export interface components {
             picked_up_at: string | null;
             /** Resource Id */
             resource_id: string | null;
+            reward: components["schemas"]["JobReward"] | null;
+            /** Reward Discount Cents */
+            reward_discount_cents: number;
             /** Scheduled At */
             scheduled_at: string | null;
             /** Services */
@@ -3317,6 +3772,26 @@ export interface components {
              * Format: uuid
              */
             vehicle_size_id: string;
+        };
+        /**
+         * JobReward
+         * @description El premio canjeado en el trabajo.
+         */
+        JobReward: {
+            /** Code */
+            code: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            kind: components["schemas"]["RewardKind"];
+            /** Reward Service Id */
+            reward_service_id: string | null;
+            /** Reward Text */
+            reward_text: string | null;
+            /** Reward Value */
+            reward_value: number | null;
         };
         /** JobServiceLine */
         JobServiceLine: {
@@ -3366,6 +3841,24 @@ export interface components {
             /** Logo Url */
             logo_url: string | null;
             suggestion: components["schemas"]["PaletteSuggestion"];
+        };
+        /** LoyaltyCustomerResponse */
+        LoyaltyCustomerResponse: {
+            /** Available Rewards */
+            available_rewards: number;
+            /** Cards */
+            cards: components["schemas"]["CardResponse"][];
+            /**
+             * Customer Id
+             * Format: uuid
+             */
+            customer_id: string;
+            /** Last Visit */
+            last_visit: string | null;
+            /** Name */
+            name: string;
+            /** Phone E164 */
+            phone_e164: string | null;
         };
         /**
          * ManualBookingBody
@@ -3838,6 +4331,19 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** PaginatedResponse[LoyaltyCustomerResponse] */
+        PaginatedResponse_LoyaltyCustomerResponse_: {
+            /** Has More */
+            readonly has_more: boolean;
+            /** Items */
+            items: components["schemas"]["LoyaltyCustomerResponse"][];
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+            /** Total */
+            total: number;
+        };
         /** PaginatedResponse[MovementResponse] */
         PaginatedResponse_MovementResponse_: {
             /** Has More */
@@ -3890,12 +4396,38 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** PaginatedResponse[PromoResponse] */
+        PaginatedResponse_PromoResponse_: {
+            /** Has More */
+            readonly has_more: boolean;
+            /** Items */
+            items: components["schemas"]["PromoResponse"][];
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+            /** Total */
+            total: number;
+        };
         /** PaginatedResponse[ResourceResponse] */
         PaginatedResponse_ResourceResponse_: {
             /** Has More */
             readonly has_more: boolean;
             /** Items */
             items: components["schemas"]["ResourceResponse"][];
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+            /** Total */
+            total: number;
+        };
+        /** PaginatedResponse[RewardResponse] */
+        PaginatedResponse_RewardResponse_: {
+            /** Has More */
+            readonly has_more: boolean;
+            /** Items */
+            items: components["schemas"]["RewardResponse"][];
             /** Limit */
             limit: number;
             /** Offset */
@@ -4228,6 +4760,40 @@ export interface components {
          * @enum {string}
          */
         PricingMode: "PRECIO_FIJO" | "A_COTIZAR";
+        /** PromoCreateBody */
+        PromoCreateBody: {
+            /**
+             * Active
+             * @default true
+             */
+            active: boolean;
+            earn_type: components["schemas"]["EarnType"];
+            /** Name */
+            name: string;
+            rule: components["schemas"]["RuleBody"];
+        };
+        /** PromoPatchBody */
+        PromoPatchBody: {
+            /** Name */
+            name: string;
+            rule: components["schemas"]["RuleBody"];
+        };
+        /** PromoResponse */
+        PromoResponse: {
+            /** Active */
+            active: boolean;
+            earn_type: components["schemas"]["EarnType"];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Open Cards */
+            open_cards: number;
+            rule: components["schemas"]["RuleResponse"];
+        };
         /** PublicAvailabilityResponse */
         PublicAvailabilityResponse: {
             /**
@@ -4508,6 +5074,16 @@ export interface components {
             /** Tenant */
             tenant: string;
         };
+        /** RemoveRewardBody */
+        RemoveRewardBody: {
+            /**
+             * Occurred At
+             * Format: date-time
+             */
+            occurred_at: string;
+            /** Reason */
+            reason?: string | null;
+        };
         /**
          * RescheduleBody
          * @description Horario nuevo y/o puesto nuevo (D5-10). Con zona: el front manda el instante en UTC.
@@ -4675,11 +5251,109 @@ export interface components {
             vehicle_size_id: string;
         };
         /**
+         * RewardKind
+         * @enum {string}
+         */
+        RewardKind: "SERVICIO_GRATIS" | "PORCENTAJE" | "MONTO" | "TEXTO";
+        /**
+         * RewardOrigin
+         * @enum {string}
+         */
+        RewardOrigin: "TARJETA" | "MANUAL" | "SORTEO" | "CAMPANA";
+        /** RewardResponse */
+        RewardResponse: {
+            /** Code */
+            code: string;
+            /** Customer Id */
+            customer_id: string | null;
+            /** Customer Name */
+            customer_name?: string | null;
+            /**
+             * Discount Cents
+             * @default 0
+             */
+            discount_cents: number;
+            /**
+             * Expired
+             * @default false
+             */
+            expired: boolean;
+            /** Expires On */
+            expires_on: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Job Id */
+            job_id: string | null;
+            kind: components["schemas"]["RewardKind"];
+            origin: components["schemas"]["RewardOrigin"];
+            /** Promo Id */
+            promo_id: string | null;
+            /** Redeemed At */
+            redeemed_at: string | null;
+            /** Reward Service Id */
+            reward_service_id: string | null;
+            /** Reward Text */
+            reward_text: string | null;
+            /** Reward Value */
+            reward_value: number | null;
+            status: components["schemas"]["RewardStatus"];
+            /** Transferable */
+            transferable: boolean;
+        };
+        /**
+         * RewardStatus
+         * @description Estado de flujo del premio. «Vencido» no se guarda: se deriva de `expires_on`.
+         * @enum {string}
+         */
+        RewardStatus: "DISPONIBLE" | "CANJEADO" | "ANULADO";
+        /**
          * Role
          * @description Roles de la Fase 2. Agregar uno es una migración, no un literal.
          * @enum {string}
          */
         Role: "OWNER" | "STAFF";
+        /** RuleBody */
+        RuleBody: {
+            /** Card Days */
+            card_days?: number | null;
+            /** Reward Days */
+            reward_days?: number | null;
+            reward_kind: components["schemas"]["RewardKind"];
+            /** Reward Service Id */
+            reward_service_id?: string | null;
+            /** Reward Text */
+            reward_text?: string | null;
+            /** Reward Value */
+            reward_value?: number | null;
+            /**
+             * Service Ids
+             * @default []
+             */
+            service_ids: string[];
+            /** Threshold */
+            threshold: number;
+        };
+        /** RuleResponse */
+        RuleResponse: {
+            /** Card Days */
+            card_days: number | null;
+            /** Reward Days */
+            reward_days: number | null;
+            reward_kind: components["schemas"]["RewardKind"];
+            /** Reward Service Id */
+            reward_service_id: string | null;
+            /** Reward Text */
+            reward_text: string | null;
+            /** Reward Value */
+            reward_value: number | null;
+            /** Service Ids */
+            service_ids: string[];
+            /** Threshold */
+            threshold: number;
+        };
         /**
          * ScheduleRuleInput
          * @description Una fila de regla horaria (FASE-5-CONTRATO §3.2): el servicio puede **arrancar** entre
@@ -5134,6 +5808,59 @@ export interface components {
             permission_profile_id?: string | null;
             /** Username */
             username?: string | null;
+        };
+        /** StampedJobResponse */
+        StampedJobResponse: {
+            /** Amount Cents */
+            amount_cents: number;
+            /**
+             * Arrived At
+             * Format: date-time
+             */
+            arrived_at: string;
+            /** Customer Name */
+            customer_name: string | null;
+            /**
+             * Job Id
+             * Format: uuid
+             */
+            job_id: string;
+        };
+        /** StampedJobsResponse */
+        StampedJobsResponse: {
+            /** Has More */
+            readonly has_more: boolean;
+            /** Items */
+            items: components["schemas"]["StampedJobResponse"][];
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+            /** Total */
+            total: number;
+            /** Total Cents */
+            total_cents: number;
+        };
+        /** SummaryResponse */
+        SummaryResponse: {
+            /** Customers With Card */
+            customers_with_card: number;
+            /** One Away */
+            one_away: number;
+            /** Returning */
+            returning: number;
+            /** Reward Cost Cents */
+            reward_cost_cents: number;
+            /** Rewards Available */
+            rewards_available: number;
+            /** Rewards Expired */
+            rewards_expired: number;
+            /** Rewards Redeemed */
+            rewards_redeemed: number;
+            /** Stamped Revenue Cents */
+            stamped_revenue_cents: number;
+            /** Visitors */
+            visitors: number;
         };
         /** TemplateApply */
         TemplateApply: {
@@ -5633,6 +6360,11 @@ export interface components {
              * Format: date-time
              */
             occurred_at: string;
+            /** Reason */
+            reason: string;
+        };
+        /** VoidRewardBody */
+        VoidRewardBody: {
             /** Reason */
             reason: string;
         };
@@ -9104,6 +9836,213 @@ export interface operations {
             };
         };
     };
+    get_customer_loyalty_v1_customers__id__loyalty_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerLoyaltyResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    adjust_stamps_v1_customers__id__loyalty_adjust_post: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdjustBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerLoyaltyResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    recalculate_stamps_v1_customers__id__loyalty_recalculate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerLoyaltyResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     link_vehicle_v1_customers__id__vehicles_post: {
         parameters: {
             query?: never;
@@ -10641,6 +11580,79 @@ export interface operations {
             };
         };
     };
+    assign_customer_v1_jobs__id__customer_post: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssignCustomerBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     list_events_v1_jobs__id__events_get: {
         parameters: {
             query?: {
@@ -11077,6 +12089,152 @@ export interface operations {
             };
         };
     };
+    apply_reward_v1_jobs__id__reward_post: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApplyRewardBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    remove_reward_v1_jobs__id__reward_remove_post: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RemoveRewardBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     start_job_v1_jobs__id__start_post: {
         parameters: {
             query?: never;
@@ -11174,6 +12332,913 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["JobResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_loyalty_customers_v1_loyalty_customers_get: {
+        parameters: {
+            query?: {
+                filter?: "TODOS" | "CON_TARJETA" | "A_UNO" | "VUELVEN" | "INACTIVOS" | "POR_VENCER";
+                promo_id?: string | null;
+                from?: string | null;
+                to?: string | null;
+                days?: number;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedResponse_LoyaltyCustomerResponse_"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_promos_v1_loyalty_promos_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedResponse_PromoResponse_"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    create_promo_v1_loyalty_promos_post: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PromoCreateBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PromoResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    update_promo_v1_loyalty_promos__id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PromoPatchBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PromoResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    activate_promo_v1_loyalty_promos__id__activate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PromoResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    deactivate_promo_v1_loyalty_promos__id__deactivate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PromoResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    delete_promo_v1_loyalty_promos__id__delete_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeletedPromoResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_rewards_v1_loyalty_rewards_get: {
+        parameters: {
+            query?: {
+                status?: ("DISPONIBLE" | "CANJEADO" | "ANULADO" | "VENCIDO") | null;
+                promo_id?: string | null;
+                from?: string | null;
+                to?: string | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedResponse_RewardResponse_"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    grant_reward_v1_loyalty_rewards_post: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GrantRewardBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RewardResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    lookup_reward_v1_loyalty_rewards_lookup_get: {
+        parameters: {
+            query: {
+                code: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RewardResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    void_reward_v1_loyalty_rewards__id__void_post: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VoidRewardBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RewardResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    summary_v1_loyalty_summary_get: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+                promo_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SummaryResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    stamped_jobs_v1_loyalty_summary_jobs_get: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+                promo_id?: string | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StampedJobsResponse"];
                 };
             };
             /** @description Unauthorized */

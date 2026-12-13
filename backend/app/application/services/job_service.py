@@ -994,7 +994,7 @@ class JobService(ServiceBase):
         *,
         idempotency_key: str,
         occurred_at: datetime,
-        payment_method_id: uuid.UUID,
+        payment_method_id: uuid.UUID | None = None,
         amount_cents: int | None = None,
         reference: str | None = None,
         tip_amount_cents: int | None = None,
@@ -1027,6 +1027,8 @@ class JobService(ServiceBase):
         if balance < 0:
             raise GuardFailedError("a job with a credit balance is refunded before pick-up")
         if balance > 0:
+            if payment_method_id is None:
+                raise GuardFailedError("a payment method is needed to collect the balance")
             await self.record_payment(
                 job.id,
                 PaymentInput(
