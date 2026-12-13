@@ -33,7 +33,7 @@ TABLAS_TENANT: dict[str, Table] = {
     t.name: t for t in Base.metadata.sorted_tables if "tenant_id" in t.c
 }
 #: Append-only (X8): no se puede hacer UPDATE, así que el intento 4 va por INSERT.
-APPEND_ONLY = {"job_events"}
+APPEND_ONLY = {"job_events", "loyalty_entries"}
 
 
 def _fks_entre_tenants(tabla: Table) -> list[ForeignKeyConstraint]:
