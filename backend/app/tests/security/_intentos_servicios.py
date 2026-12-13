@@ -29,12 +29,15 @@ from app.application.services._base import ServiceBase
 from app.application.services.agenda_service import LocalRange
 from app.application.services.booking_inbox_service import BookingInboxService
 from app.application.services.job_service import RetroPayment
+from app.application.services.loyalty_service import LoyaltyService, PromoRule
 from app.application.services.operation_service import ManualDeposit
 from app.domain.enums import (
     BookingSource,
     Channel,
     DepositStatus,
+    EarnType,
     PricingMode,
+    RewardKind,
     StaffPaymentModality,
 )
 from app.tests.application._armado import AHORA, PRECIO_FIJO, SENA, Lavadero, T
@@ -116,6 +119,25 @@ async def _pago_personal(lv: Lavadero, persona: uuid.UUID, **pisar: Any) -> Any:
         "idempotency_key": k(),
     }
     return await lv.pagos_personal.create(**{**datos, **pisar})
+
+
+def fidelidad(lv: Lavadero) -> LoyaltyService:
+    return LoyaltyService(lv.session, lv.tenant_id, lv.owner_id)
+
+
+def _regla(servicio: uuid.UUID, *, premio: uuid.UUID | None = None) -> PromoRule:
+    return PromoRule(
+        threshold=4,
+        service_ids=frozenset({servicio}),
+        reward_kind=RewardKind.SERVICIO_GRATIS,
+        reward_service_id=premio or servicio,
+    )
+
+
+async def _vale(lv: Lavadero) -> Any:
+    return await fidelidad(lv).grant_reward(
+        kind=RewardKind.PORCENTAJE, value=1_000, transferable=True, reason="Regalo"
+    )
 
 
 async def armar_a(lv: Lavadero) -> Ids:
@@ -213,6 +235,19 @@ async def armar_a(lv: Lavadero) -> Ids:
     )
     await lv.cotizaciones.accept(aceptada.id, decided_at=AHORA, now=AHORA)
     ids["quote_aceptado"] = aceptada.id
+    # F7C: una promo con sellos, un vale disponible y un premio ya canjeado de A.
+    ids["promo"] = (
+        await fidelidad(lv).create_promo(
+            name="Lavados", earn_type=EarnType.VISITAS, rule=_regla(lv.lavado), now=AHORA
+        )
+    ).id
+    await fidelidad(lv).adjust(lv.cliente, ids["promo"], delta=1, reason="Papel")
+    ids["premio"] = (await _vale(lv)).id
+    con_premio = await lv.finalizado()
+    await lv.jobs.apply_reward(
+        con_premio.id, reward_id=(await _vale(lv)).id, idempotency_key=k(), occurred_at=T
+    )
+    ids["job_con_premio"] = con_premio.id
     return ids
 
 
@@ -225,6 +260,8 @@ async def armar_b(lv: Lavadero) -> Ids:
     ids["cancelacion"] = (await cancelada(lv, T + timedelta(hours=10))).id
     ids["booking_vencido"] = await vencido_con_sena(lv)
     ids["booking_perdido"] = await perdido(lv)
+    ids["premio"] = (await _vale(lv)).id
+    ids["job_presente"] = (await lv.walk_in()).id
     return ids
 
 
@@ -254,6 +291,28 @@ def _walk_in(lv: Lavadero, ib: Ids, **pisar: Any) -> Awaitable[Any]:
         "channel": Channel.CALLE,
     }
     return lv.jobs.receive(**{**datos, **pisar})
+
+
+async def _promo_propia(
+    lv: Lavadero, llamar: Callable[[uuid.UUID], Awaitable[Any]], ib: Ids
+) -> Any:
+    """Una promo de quien ataca, para las operaciones que combinan lo propio con lo ajeno."""
+    promo = await fidelidad(lv).create_promo(
+        name="Propia", earn_type=EarnType.VISITAS, rule=_regla(ib["lavado"]), now=AHORA
+    )
+    return await llamar(promo.id)
+
+
+async def _con_vale(lv: Lavadero, job_id: uuid.UUID) -> Any:
+    vale = await _vale(lv)
+    return await lv.jobs.apply_reward(job_id, reward_id=vale.id, idempotency_key=k(), occurred_at=T)
+
+
+async def _en_job_propio(lv: Lavadero, premio_id: uuid.UUID) -> Any:
+    job = await lv.finalizado()
+    return await lv.jobs.apply_reward(
+        job.id, reward_id=premio_id, idempotency_key=k(), occurred_at=T
+    )
 
 
 def _turno_b(lv: Lavadero, ib: Ids, **pisar: Any) -> Awaitable[Any]:
@@ -1204,6 +1263,156 @@ INTENTOS: dict[str, Intento] = {
         "payment_methods",
         lambda lv, ib, x: lv.catalogo.void_payment_method(x),
         "CatalogService.void_payment_method",
+    ),
+    "job.apply_reward": Intento(
+        "job_finalizado",
+        "jobs",
+        lambda lv, ib, x: _con_vale(lv, x),
+        "JobService.apply_reward",
+    ),
+    "job.apply_reward.premio": Intento(
+        "premio",
+        "rewards",
+        lambda lv, ib, x: _en_job_propio(lv, x),
+        "JobService.apply_reward",
+    ),
+    "job.remove_reward": Intento(
+        "job_con_premio",
+        "jobs",
+        lambda lv, ib, x: lv.jobs.remove_reward(
+            x, idempotency_key=k(), occurred_at=T, is_owner=True, reason="x"
+        ),
+        "JobService.remove_reward",
+    ),
+    "job.assign_customer": Intento(
+        "job_presente",
+        "jobs",
+        lambda lv, ib, x: lv.jobs.assign_customer(
+            x, lv.cliente, idempotency_key=k(), occurred_at=T, is_owner=True
+        ),
+        "JobService.assign_customer",
+    ),
+    "job.assign_customer.cliente": Intento(
+        "cliente",
+        "customers",
+        lambda lv, ib, x: lv.jobs.assign_customer(
+            ib["job_presente"], x, idempotency_key=k(), occurred_at=T, is_owner=True
+        ),
+        "JobService.assign_customer",
+    ),
+    "loyalty.create_promo.servicios": Intento(
+        "lavado",
+        "services",
+        lambda lv, ib, x: fidelidad(lv).create_promo(
+            name="P", earn_type=EarnType.VISITAS, rule=_regla(x, premio=ib["lavado"])
+        ),
+        "LoyaltyService.create_promo:rule.service_ids",
+    ),
+    "loyalty.create_promo.premio": Intento(
+        "lavado",
+        "services",
+        lambda lv, ib, x: fidelidad(lv).create_promo(
+            name="P", earn_type=EarnType.VISITAS, rule=_regla(ib["lavado"], premio=x)
+        ),
+        "LoyaltyService.create_promo:rule.reward_service_id",
+    ),
+    "loyalty.update_promo": Intento(
+        "promo",
+        "loyalty_promos",
+        lambda lv, ib, x: fidelidad(lv).update_promo(x, name="Pisada", rule=_regla(ib["lavado"])),
+        "LoyaltyService.update_promo",
+    ),
+    "loyalty.update_promo.servicios": Intento(
+        "lavado",
+        "services",
+        lambda lv, ib, x: _promo_propia(
+            lv,
+            lambda p: fidelidad(lv).update_promo(p, name="P", rule=_regla(x, premio=ib["lavado"])),
+            ib,
+        ),
+        "LoyaltyService.update_promo:rule.service_ids",
+    ),
+    "loyalty.update_promo.premio": Intento(
+        "lavado",
+        "services",
+        lambda lv, ib, x: _promo_propia(
+            lv,
+            lambda p: fidelidad(lv).update_promo(p, name="P", rule=_regla(ib["lavado"], premio=x)),
+            ib,
+        ),
+        "LoyaltyService.update_promo:rule.reward_service_id",
+    ),
+    "loyalty.activate": Intento(
+        "promo",
+        "loyalty_promos",
+        lambda lv, ib, x: fidelidad(lv).activate(x),
+        "LoyaltyService.activate",
+    ),
+    "loyalty.deactivate": Intento(
+        "promo",
+        "loyalty_promos",
+        lambda lv, ib, x: fidelidad(lv).deactivate(x),
+        "LoyaltyService.deactivate",
+    ),
+    "loyalty.delete_promo": Intento(
+        "promo",
+        "loyalty_promos",
+        lambda lv, ib, x: fidelidad(lv).delete_promo(x),
+        "LoyaltyService.delete_promo",
+    ),
+    "loyalty.open_cards": Intento(
+        "promo",
+        "loyalty_promos",
+        lambda lv, ib, x: fidelidad(lv).open_cards(x),
+        "LoyaltyService.open_cards",
+    ),
+    "loyalty.customer_loyalty": Intento(
+        "cliente",
+        "customers",
+        lambda lv, ib, x: fidelidad(lv).customer_loyalty(x),
+        "LoyaltyService.customer_loyalty",
+    ),
+    "loyalty.recalculate": Intento(
+        "cliente",
+        "customers",
+        lambda lv, ib, x: fidelidad(lv).recalculate(x),
+        "LoyaltyService.recalculate",
+    ),
+    "loyalty.adjust.cliente": Intento(
+        "cliente",
+        "customers",
+        lambda lv, ib, x: _promo_propia(
+            lv, lambda p: fidelidad(lv).adjust(x, p, delta=1, reason="x"), ib
+        ),
+        "LoyaltyService.adjust",
+    ),
+    "loyalty.adjust.promo": Intento(
+        "promo",
+        "loyalty_promos",
+        lambda lv, ib, x: fidelidad(lv).adjust(lv.cliente, x, delta=1, reason="x"),
+        "LoyaltyService.adjust",
+    ),
+    "loyalty.grant_reward.cliente": Intento(
+        "cliente",
+        "customers",
+        lambda lv, ib, x: fidelidad(lv).grant_reward(
+            customer_id=x, kind=RewardKind.MONTO, value=1, reason="x"
+        ),
+        "LoyaltyService.grant_reward",
+    ),
+    "loyalty.grant_reward.servicio": Intento(
+        "lavado",
+        "services",
+        lambda lv, ib, x: fidelidad(lv).grant_reward(
+            customer_id=ib["cliente"], kind=RewardKind.SERVICIO_GRATIS, service_id=x, reason="x"
+        ),
+        "LoyaltyService.grant_reward",
+    ),
+    "loyalty.void_reward": Intento(
+        "premio",
+        "rewards",
+        lambda lv, ib, x: fidelidad(lv).void_reward(x, reason="x"),
+        "LoyaltyService.void_reward",
     ),
 }
 

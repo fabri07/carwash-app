@@ -31,6 +31,12 @@ from app.application.services.customer_service import (
 from app.application.services.deposit_resolution_service import DepositResolutionService
 from app.application.services.expense_service import ExpenseService, WithdrawalService
 from app.application.services.job_service import JobService, RetroPayment
+from app.application.services.loyalty_service import (
+    CardView,
+    CustomerLoyalty,
+    LoyaltyService,
+    PromoRule,
+)
 from app.application.services.operation_service import (
     DayView,
     JobDetail,
@@ -47,7 +53,11 @@ __all__ = [
     "Availability",
     "BlockCreated",
     "LocalRange",
+    "LoyaltyService",
+    "PromoRule",
     "BookingInboxService",
+    "CardView",
+    "CustomerLoyalty",
     "BookingService",
     "CashService",
     "CatalogService",

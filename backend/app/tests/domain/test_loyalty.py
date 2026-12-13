@@ -5,6 +5,7 @@ from datetime import date
 
 import pytest
 
+from app.domain.enums import RewardKind
 from app.domain.exceptions import InvalidAmountError
 from app.domain.loyalty import (
     CardState,
@@ -18,7 +19,6 @@ from app.domain.loyalty import (
     reward_discount,
     split_progress,
 )
-from app.domain.enums import RewardKind
 
 LAVADO, ENCERADO, TAPIZADO = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
 ITEMS = [Item(LAVADO, 1_000_000), Item(ENCERADO, 500_000)]

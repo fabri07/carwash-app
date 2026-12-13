@@ -37,6 +37,7 @@ RESERVED_SLUGS: frozenset[str] = frozenset(
         "dashboard",
         "debug",
         "empleados",
+        "fidelidad",
         "gastos",
         "health",
         "icons",

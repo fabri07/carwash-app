@@ -66,7 +66,9 @@ from app.application.services import (  # noqa: E402
     EmployeeService,
     ExpenseService,
     JobService,
+    LoyaltyService,
     PaymentInput,
+    PromoRule,
     QuoteService,
     StaffPaymentService,
     VehicleService,
@@ -91,7 +93,9 @@ from app.domain.enums import (  # noqa: E402
     Channel,
     DepositStatus,
     DirtLevel,
+    EarnType,
     PricingMode,
+    RewardKind,
     StaffPaymentModality,
 )
 from app.domain.roles import Role  # noqa: E402
@@ -671,6 +675,27 @@ async def _seed_domain(
         payment_method_id=transferencia.id,
         paid_on=hoy,
         idempotency_key=clave("pagar-personal-7"),
+    )
+
+    # 8. F7C · fidelidad: una promo activa, sellos cargados a mano y un regalo (todo sintético).
+    fidelidad = LoyaltyService(session, tenant_id, owner_id)
+    promo = await fidelidad.create_promo(
+        name="Lavados 4+1 (demo)",
+        earn_type=EarnType.VISITAS,
+        rule=PromoRule(
+            threshold=4,
+            service_ids=frozenset({lavado.id}),
+            reward_kind=RewardKind.SERVICIO_GRATIS,
+            reward_service_id=lavado.id,
+        ),
+        now=BASE,
+    )
+    await fidelidad.adjust(gente[0][0], promo.id, delta=2, reason="Tarjeta en papel (demo)")
+    await fidelidad.grant_reward(
+        customer_id=gente[1][0],
+        kind=RewardKind.PORCENTAJE,
+        value=1_000,
+        reason="Cumpleaños (demo)",
     )
     return True
 

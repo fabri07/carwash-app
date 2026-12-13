@@ -22,6 +22,14 @@ from app.persistence.models.costs import Employee, Expense, StaffPayment, Withdr
 from app.persistence.models.customer import Customer, CustomerVehicle, Vehicle
 from app.persistence.models.idempotency_key import IdempotencyKey
 from app.persistence.models.job import Job, JobEvent, JobInspection, JobItem
+from app.persistence.models.loyalty import (
+    LoyaltyCard,
+    LoyaltyEntry,
+    LoyaltyPromo,
+    LoyaltyPromoPeriod,
+    LoyaltyPromoVersion,
+    Reward,
+)
 from app.persistence.models.money import CashClosing, CashMovement, Payment
 from app.persistence.models.permission_profile import PermissionProfile
 from app.persistence.models.quote import Quote
@@ -52,11 +60,17 @@ __all__ = [
     "JobEvent",
     "JobInspection",
     "JobItem",
+    "LoyaltyCard",
+    "LoyaltyEntry",
+    "LoyaltyPromo",
+    "LoyaltyPromoPeriod",
+    "LoyaltyPromoVersion",
     "Payment",
     "PaymentMethod",
     "PermissionProfile",
     "Quote",
     "Resource",
+    "Reward",
     "ScheduleBlock",
     "ScheduleOpening",
     "Service",

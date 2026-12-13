@@ -18,6 +18,7 @@ export const RESERVED_SLUGS: readonly string[] = [
   "dashboard",
   "debug",
   "empleados",
+  "fidelidad",
   "gastos",
   "health",
   "icons",
