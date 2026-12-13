@@ -66,6 +66,11 @@ NON_TRANSITION_EVENTS: Mapping[JobEventType, frozenset[JobStatus]] = MappingProx
         # Ajustar el precio de un COBRADO/RETIRADO dejaría la caché `status` mintiendo
         # sobre el saldo, y un CANCELADO_DEMORA no tiene precio que cobrar.
         _E.PRICE_ADJUSTED: frozenset({_J.PRESENTE, _J.EN_PROCESO, _J.FINALIZADO}),
+        # F7C §1.4: el premio se canjea antes de cobrar; quitarlo después deja deuda (C3) y el
+        # servicio exige que sea el dueño.
+        _E.REWARD_APPLIED: frozenset({_J.PRESENTE, _J.EN_PROCESO, _J.FINALIZADO}),
+        _E.REWARD_REMOVED: _ALL - {_J.CANCELADO_DEMORA},
+        _E.CUSTOMER_ASSIGNED: _ALL - {_J.CANCELADO_DEMORA},
     }
 )
 

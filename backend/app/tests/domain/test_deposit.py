@@ -173,11 +173,6 @@ def test_balance_due_rechaza_montos_no_positivos(monto):
         balance_due(100, [PaymentLine(K.SALDO, monto)])
 
 
-def test_balance_due_rechaza_total_no_positivo():
-    with pytest.raises(InvalidAmountError):
-        balance_due(0, [])
-
-
 # --- seña requerida (R-T-003, R-C-032) ---------------------------------------
 
 
@@ -208,3 +203,29 @@ def test_net_paid_rechaza_un_tipo_que_no_es_del_servicio(kind):
         net_paid([(kind, 100, False)])
     with pytest.raises(InvalidAmountError):
         balance_due(1_000, [(K.SALDO, 400, False), (kind, 100, False)])
+
+
+# --- F7C: el premio puede dejar el total en 0 (FASE-7C-CONTRATO §3) -----------
+
+
+def test_total_con_premio():
+    assert total_agreed(1_000, 0, 0, reward_cents=400) == 600
+    assert total_agreed(1_000, 200, 100, reward_cents=1_100) == 0
+
+
+def test_total_en_cero_sin_premio_sigue_prohibido():
+    with pytest.raises(InvalidAmountError):
+        total_agreed(1_000, 0, 1_000)
+
+
+def test_el_premio_nunca_deja_el_total_negativo():
+    with pytest.raises(InvalidAmountError):
+        total_agreed(1_000, 0, 0, reward_cents=1_001)
+    with pytest.raises(InvalidAmountError):
+        total_agreed(1_000, 0, 0, reward_cents=-1)
+
+
+def test_balance_de_un_trabajo_gratis():
+    assert balance_due(0, []) == 0
+    with pytest.raises(InvalidAmountError):
+        balance_due(-1, [])

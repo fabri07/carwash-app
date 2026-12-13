@@ -34,6 +34,12 @@ JOB_ENTRY_MODE_ENUM = "job_entry_mode"
 #: F7B (FASE-7B-CONTRATO §1). Los crea la migración 0015.
 STAFF_PAYMENT_STATUS_ENUM = "staff_payment_status"
 STAFF_PAYMENT_MODALITY_ENUM = "staff_payment_modality"
+#: F7C (FASE-7C-CONTRATO §2). Los crea la migración 0016.
+EARN_TYPE_ENUM = "loyalty_earn_type"
+REWARD_KIND_ENUM = "reward_kind"
+REWARD_STATUS_ENUM = "reward_status"
+REWARD_ORIGIN_ENUM = "reward_origin"
+LOYALTY_ENTRY_SOURCE_ENUM = "loyalty_entry_source"
 
 
 class PricingMode(StrEnum):
@@ -132,6 +138,10 @@ class JobEventType(StrEnum):
     PAYMENT_VOIDED = "PAYMENT_VOIDED"
     INSPECTION_RECORDED = "INSPECTION_RECORDED"
     PRICE_ADJUSTED = "PRICE_ADJUSTED"
+    #: F7C (0016): canje y quita de un premio; asignación del cliente a un trabajo.
+    REWARD_APPLIED = "REWARD_APPLIED"
+    REWARD_REMOVED = "REWARD_REMOVED"
+    CUSTOMER_ASSIGNED = "CUSTOMER_ASSIGNED"
 
 
 class DirtLevel(StrEnum):
@@ -232,3 +242,38 @@ class StaffPaymentModality(StrEnum):
     POR_HORA = "POR_HORA"
     POR_DIA = "POR_DIA"
     PORCENTAJE_POR_VEHICULO = "PORCENTAJE_POR_VEHICULO"
+
+
+class EarnType(StrEnum):
+    """Cómo se gana el premio de una promo (FASE-7C-CONTRATO D7C-1)."""
+
+    VISITAS = "VISITAS"
+    GASTO = "GASTO"
+
+
+class RewardKind(StrEnum):
+    SERVICIO_GRATIS = "SERVICIO_GRATIS"
+    PORCENTAJE = "PORCENTAJE"
+    MONTO = "MONTO"
+    TEXTO = "TEXTO"
+
+
+class RewardStatus(StrEnum):
+    """Estado de flujo del premio. «Vencido» no se guarda: se deriva de `expires_on`."""
+
+    DISPONIBLE = "DISPONIBLE"
+    CANJEADO = "CANJEADO"
+    ANULADO = "ANULADO"
+
+
+class RewardOrigin(StrEnum):
+    TARJETA = "TARJETA"
+    MANUAL = "MANUAL"
+    SORTEO = "SORTEO"
+    CAMPANA = "CAMPANA"
+
+
+class LoyaltyEntrySource(StrEnum):
+    TRABAJO = "TRABAJO"
+    AJUSTE = "AJUSTE"
+    TRASPASO = "TRASPASO"
