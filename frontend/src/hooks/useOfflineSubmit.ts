@@ -80,6 +80,28 @@ const TRANSIENT_4XX = new Set([408, 425, 429]);
  */
 let flushing = false;
 
+/** Lo que aporta cada montaje: sus handlers y los avisos de sus ítems. */
+interface Mounted {
+  handlers: { current: OfflineHandlers };
+  onItemFailed: { current: ((item: FailedItem) => void) | undefined };
+  onItemConflict: { current: ((item: ConflictItem) => void) | undefined };
+}
+
+/**
+ * Los handlers de TODOS los montajes. Como el candado es uno solo, el vaciado que lo toma tiene que
+ * saber mandar todo lo montado: si no, saltea lo de otra pantalla y esa otra ya no corre.
+ */
+const mounts = new Set<Mounted>();
+
+/** Quién manda cada tipo ahora. Los del que vacía ganan sobre los de los demás. */
+function mountedByKind(own: Mounted): Map<QueuedKind, Mounted> {
+  const byKind = new Map<QueuedKind, Mounted>();
+  for (const mount of [...mounts, own]) {
+    for (const kind of Object.keys(mount.handlers.current)) byKind.set(kind, mount);
+  }
+  return byKind;
+}
+
 /** Claves de acción con un POST en vuelo (anti doble toque con red lenta). */
 const inflightKeys = new Set<string>();
 
@@ -318,6 +340,17 @@ export function useOfflineSubmit(opts: {
   onItemConflictRef.current = opts.onItemConflict;
   const autoSyncRef = useRef(opts.autoSync);
   autoSyncRef.current = opts.autoSync;
+  const mountRef = useRef<Mounted>({
+    handlers: handlersRef,
+    onItemFailed: onItemFailedRef,
+    onItemConflict: onItemConflictRef,
+  });
+  // Antes que el efecto de vaciado automático: se registra primero y vacía después.
+  useEffect(() => {
+    const mount = mountRef.current;
+    mounts.add(mount);
+    return () => void mounts.delete(mount);
+  }, []);
   const autoFlushRef = useRef<(fromTimer?: boolean) => Promise<void>>(async () => undefined);
 
   /**
@@ -335,6 +368,8 @@ export function useOfflineSubmit(opts: {
     try {
       await withFlushLock(async () => {
         ran = true;
+        // Los montajes del mismo render terminan de registrarse antes de leer la cola.
+        await Promise.resolve();
         // Solo lo del usuario y tenant de la sesión actual (tablet compartida).
         // Se lee DENTRO del lock: la cola puede haber cambiado en otra pestaña.
         const owner = currentOwner();
@@ -348,91 +383,107 @@ export function useOfflineSubmit(opts: {
           const t = key ? targetOf(key) : null;
           if (t) blocked.add(t);
         };
-        for (const item of [...items]) {
-          const jobOfItem = item.dedupeKey ? targetOf(item.dedupeKey) : null;
-          if (jobOfItem && blocked.has(jobOfItem)) continue;
-          // La sesión pudo cambiar durante un POST en vuelo: la carga de A no
-          // se manda con las cookies de B.
-          const now = currentOwner();
-          if (!owner || !now || now.userId !== owner.userId || now.tenantId !== owner.tenantId) {
-            break;
-          }
-          const handler = handlersRef.current[item.kind];
-          // Sin handler en este montaje (otra pantalla lo encoló): se deja para
-          // quien sí sepa mandarlo. No se descarta ni se gasta intento.
-          if (!handler) continue;
-          try {
-            await handler.post(item.payload, item.id, {
-              occurredAt: item.occurredAt ?? item.createdAt,
-            });
-            if (item.dedupeKey) reservedByDedupe.delete(scopedKey(item, item.dedupeKey));
-            transientCount.delete(item.id);
-            safely(() => queue().remove(item.id));
-            invalidate(queryClient, handler);
-          } catch (e) {
-            const kind = classifyFlushError(e);
-            if (item.dedupeKey && kind !== "transient" && kind !== "unauthenticated") {
-              reservedByDedupe.delete(scopedKey(item, item.dedupeKey));
+        // Cada pasada usa una foto de los montajes (respeta el FIFO por job). Si mientras se
+        // mandaba montó quien sabe mandar lo salteado, se hace otra pasada sobre eso.
+        let remaining = items;
+        let stopped = false;
+        while (remaining.length > 0 && !stopped) {
+          const byKind = mountedByKind(mountRef.current);
+          const skipped: typeof items = [];
+          for (const item of remaining) {
+            const jobOfItem = item.dedupeKey ? targetOf(item.dedupeKey) : null;
+            if (jobOfItem && blocked.has(jobOfItem)) continue;
+            // La sesión pudo cambiar durante un POST en vuelo: la carga de A no
+            // se manda con las cookies de B.
+            const now = currentOwner();
+            if (!owner || !now || now.userId !== owner.userId || now.tenantId !== owner.tenantId) {
+              stopped = true;
+              break;
             }
-            if (kind !== "transient") transientCount.delete(item.id);
-            if (kind === "duplicate") {
+            const mount = byKind.get(item.kind);
+            // Ninguna pantalla montada sabe mandarlo: se deja para quien sí. No se
+            // descarta ni se gasta intento.
+            const handler = mount?.handlers.current[item.kind];
+            if (!mount || !handler) {
+              skipped.push(item);
+              continue;
+            }
+            try {
+              await handler.post(item.payload, item.id, {
+                occurredAt: item.occurredAt ?? item.createdAt,
+              });
+              if (item.dedupeKey) reservedByDedupe.delete(scopedKey(item, item.dedupeKey));
+              transientCount.delete(item.id);
               safely(() => queue().remove(item.id));
               invalidate(queryClient, handler);
-            } else if (kind === "conflict") {
-              // La acción ya no vale desde el estado actual: no se reintenta,
-              // pero tampoco se pierde el aviso (queda en `conflicts`).
-              safely(() => queue().moveToConflict(item.id, errorMessage(e), 409));
-              invalidate(queryClient, handler);
-              const conflict = queue().conflicts.find((f) => f.id === item.id);
-              if (conflict) onItemConflictRef.current?.(conflict);
-            } else if (kind === "transient" && !axios.isAxiosError(e)) {
-              // Bug del handler (TypeError…): no corta a los demás, pero un ítem
-              // veneno no queda "pendiente" para siempre: tras N intentos, `failed`.
-              hadTransient = true;
-              if (item.attempts + 1 >= MAX_FLUSH_ATTEMPTS) {
-                safely(() => queue().moveToFailed(item.id, errorMessage(e)));
-                const failed = queue().failed.find((f) => f.id === item.id);
-                if (failed) onItemFailedRef.current?.(failed);
-              } else {
-                safely(() => queue().markFailed(item.id, errorMessage(e)));
+            } catch (e) {
+              const kind = classifyFlushError(e);
+              if (item.dedupeKey && kind !== "transient" && kind !== "unauthenticated") {
+                reservedByDedupe.delete(scopedKey(item, item.dedupeKey));
               }
-              // Un bug del handler en este ítem: lo que sigue del MISMO job no se
-              // manda adelantado (FIFO por job). Los demás jobs siguen.
-              blockJob(item.dedupeKey);
-            } else if (kind === "transient") {
-              // Red caída, backend caído o sobrecargado: los ítems siguientes
-              // fallarían igual. Se anota el motivo, no se gasta intento y se
-              // corta; el reintento programado o el próximo `online` sigue.
-              hadTransient = true;
-              const n = (transientCount.get(item.id) ?? 0) + 1;
-              transientCount.set(item.id, n);
-              if (n >= MAX_TRANSIENT_FAILURES && axios.isAxiosError(e) && e.response) {
-                // 5xx/408/425/429 determinista: no bloquea la cola para siempre.
-                transientCount.delete(item.id);
-                const status = e.response.status;
+              if (kind !== "transient") transientCount.delete(item.id);
+              if (kind === "duplicate") {
+                safely(() => queue().remove(item.id));
+                invalidate(queryClient, handler);
+              } else if (kind === "conflict") {
+                // La acción ya no vale desde el estado actual: no se reintenta,
+                // pero tampoco se pierde el aviso (queda en `conflicts`).
+                safely(() => queue().moveToConflict(item.id, errorMessage(e), 409));
+                invalidate(queryClient, handler);
+                const conflict = queue().conflicts.find((f) => f.id === item.id);
+                if (conflict) mount.onItemConflict.current?.(conflict);
+              } else if (kind === "transient" && !axios.isAxiosError(e)) {
+                // Bug del handler (TypeError…): no corta a los demás, pero un ítem
+                // veneno no queda "pendiente" para siempre: tras N intentos, `failed`.
+                hadTransient = true;
+                if (item.attempts + 1 >= MAX_FLUSH_ATTEMPTS) {
+                  safely(() => queue().moveToFailed(item.id, errorMessage(e)));
+                  const failed = queue().failed.find((f) => f.id === item.id);
+                  if (failed) mount.onItemFailed.current?.(failed);
+                } else {
+                  safely(() => queue().markFailed(item.id, errorMessage(e)));
+                }
+                // Un bug del handler en este ítem: lo que sigue del MISMO job no se
+                // manda adelantado (FIFO por job). Los demás jobs siguen.
+                blockJob(item.dedupeKey);
+              } else if (kind === "transient") {
+                // Red caída, backend caído o sobrecargado: los ítems siguientes
+                // fallarían igual. Se anota el motivo, no se gasta intento y se
+                // corta; el reintento programado o el próximo `online` sigue.
+                hadTransient = true;
+                const n = (transientCount.get(item.id) ?? 0) + 1;
+                transientCount.set(item.id, n);
+                if (n >= MAX_TRANSIENT_FAILURES && axios.isAxiosError(e) && e.response) {
+                  // 5xx/408/425/429 determinista: no bloquea la cola para siempre.
+                  transientCount.delete(item.id);
+                  const status = e.response.status;
+                  safely(() => queue().moveToFailed(item.id, errorMessage(e), status));
+                  const failed = queue().failed.find((f) => f.id === item.id);
+                  if (failed) mount.onItemFailed.current?.(failed);
+                  blockJob(item.dedupeKey);
+                  continue;
+                }
+                safely(() => queue().noteTransient(item.id, errorMessage(e)));
+                stopped = true;
+                break;
+              } else if (kind === "unauthenticated") {
+                // El interceptor ya intentó el refresh y falló: sin sesión no
+                // tiene sentido seguir. El ítem queda atado a su dueño.
+                safely(() =>
+                  queue().noteTransient(item.id, "Sesión vencida: se enviará al volver a entrar"),
+                );
+                stopped = true;
+                break;
+              } else {
+                // 4xx permanente: reintentar el mismo payload no lo arregla.
+                const status = axios.isAxiosError(e) ? e.response?.status : undefined;
                 safely(() => queue().moveToFailed(item.id, errorMessage(e), status));
                 const failed = queue().failed.find((f) => f.id === item.id);
-                if (failed) onItemFailedRef.current?.(failed);
-                blockJob(item.dedupeKey);
-                continue;
+                if (failed) mount.onItemFailed.current?.(failed);
               }
-              safely(() => queue().noteTransient(item.id, errorMessage(e)));
-              break;
-            } else if (kind === "unauthenticated") {
-              // El interceptor ya intentó el refresh y falló: sin sesión no
-              // tiene sentido seguir. El ítem queda atado a su dueño.
-              safely(() =>
-                queue().noteTransient(item.id, "Sesión vencida: se enviará al volver a entrar"),
-              );
-              break;
-            } else {
-              // 4xx permanente: reintentar el mismo payload no lo arregla.
-              const status = axios.isAxiosError(e) ? e.response?.status : undefined;
-              safely(() => queue().moveToFailed(item.id, errorMessage(e), status));
-              const failed = queue().failed.find((f) => f.id === item.id);
-              if (failed) onItemFailedRef.current?.(failed);
             }
           }
+          remaining = skipped.filter((i) => mountedByKind(mountRef.current).has(i.kind));
         }
       });
     } catch (e) {

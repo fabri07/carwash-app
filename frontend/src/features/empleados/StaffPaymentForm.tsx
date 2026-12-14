@@ -75,11 +75,13 @@ export function StaffPaymentForm({
     await onSaved();
   });
 
-  // El valor por defecto es el primero de la lista y se fija cuando ésta llega (no en pleno render).
-  const first = employees[0]?.id ?? "";
+  // El valor por defecto es el primero de la lista y se fija cuando ésta llega (no en pleno render);
+  // también si dan de baja a la persona elegida.
   useEffect(() => {
-    if (first && !form.getValues("employee_id")) form.setValue("employee_id", first);
-  }, [first, form]);
+    const first = employees[0]?.id;
+    const chosen = form.getValues("employee_id");
+    if (first && !employees.some((e) => e.id === chosen)) form.setValue("employee_id", first);
+  }, [employees, form]);
 
   if (employees.length === 0) {
     return (
