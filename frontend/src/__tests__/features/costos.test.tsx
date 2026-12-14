@@ -9,6 +9,7 @@ import { AxiosError } from "axios";
 
 import { EmpleadosPageClient } from "@/features/empleados/EmpleadosPageClient";
 import * as staffService from "@/features/empleados/service";
+import { StaffPaymentForm } from "@/features/empleados/StaffPaymentForm";
 import { GastosPageClient } from "@/features/gastos/GastosPageClient";
 import * as gastosService from "@/features/gastos/service";
 import { useGastosOfflineSync } from "@/features/gastos/useGastosOffline";
@@ -365,6 +366,31 @@ describe("/empleados (Personal)", () => {
   it("aclara que no es lo mismo que Configuración → Equipo", async () => {
     renderUi(<EmpleadosPageClient />);
     expect(await screen.findByText(/Configuración → Equipo/)).toBeInTheDocument();
+  });
+});
+
+describe("pago al personal", () => {
+  it("si dan de baja a la persona elegida, pasa a la siguiente", async () => {
+    staff.createStaffPayment.mockResolvedValue({} as never);
+    const qc = new QueryClient();
+    const form = (employees: { id: string; name: string }[]) => (
+      <QueryClientProvider client={qc}>
+        <StaffPaymentForm
+          today="2026-11-30"
+          employees={employees}
+          onSaved={() => Promise.resolve()}
+          settled={0}
+        />
+      </QueryClientProvider>
+    );
+    const ana = { id: "e1", name: "Ana" };
+    const beto = { id: "e2", name: "Beto" };
+    const view = render(form([ana, beto]));
+    view.rerender(form([beto]));
+    await userEvent.type(screen.getByLabelText("Importe"), "8000");
+    await userEvent.click(screen.getByRole("button", { name: "Cargar pago" }));
+    await waitFor(() => expect(staff.createStaffPayment).toHaveBeenCalled());
+    expect(staff.createStaffPayment.mock.calls[0]![0].employee_id).toBe("e2");
   });
 });
 
