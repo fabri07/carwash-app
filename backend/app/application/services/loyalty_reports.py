@@ -31,7 +31,9 @@ from app.persistence.models import (
     Tenant,
 )
 
-CustomerFilter = Literal["TODOS", "CON_TARJETA", "A_UNO", "VUELVEN", "INACTIVOS", "POR_VENCER"]
+CustomerFilter = Literal[
+    "TODOS", "CON_TARJETA", "A_UNO", "VISITARON", "VUELVEN", "INACTIVOS", "POR_VENCER"
+]
 RewardFilter = Literal["DISPONIBLE", "CANJEADO", "ANULADO", "VENCIDO"]
 
 #: Un reporte no pide un rango más largo que esto.
@@ -249,7 +251,12 @@ class LoyaltyReportService(LoyaltyLedger):
         self, promo_id: uuid.UUID | None, bounds: tuple[datetime, datetime]
     ) -> list[StampedJob]:
         query = (
-            select(LoyaltyEntry.job_id, LoyaltyCard.version_id)
+            select(
+                LoyaltyEntry.job_id,
+                LoyaltyCard.promo_id,
+                LoyaltyCard.version_id,
+                func.sum(LoyaltyEntry.delta),
+            )
             .join(LoyaltyCard, LoyaltyCard.id == LoyaltyEntry.card_id)
             .join(LoyaltyPromo, LoyaltyPromo.id == LoyaltyCard.promo_id)
             .where(
@@ -257,14 +264,19 @@ class LoyaltyReportService(LoyaltyLedger):
                 LoyaltyEntry.job_id.is_not(None),
                 LoyaltyPromo.voided_at.is_(None),
             )
-            .group_by(LoyaltyEntry.job_id, LoyaltyCard.version_id)
-            .having(func.sum(LoyaltyEntry.delta) > 0)
+            .group_by(LoyaltyEntry.job_id, LoyaltyCard.promo_id, LoyaltyCard.version_id)
         )
         if promo_id is not None:
             query = query.where(LoyaltyCard.promo_id == promo_id)
+        rows = (await self._session.execute(query)).all()
+        # El neto es por (trabajo, promo): un traspaso reparte los sellos entre versiones.
+        net: dict[tuple[uuid.UUID, uuid.UUID], int] = {}
+        for job_id, promo, _, total in rows:
+            net[job_id, promo] = net.get((job_id, promo), 0) + int(total or 0)
         versions: dict[uuid.UUID, set[uuid.UUID]] = {}
-        for job_id, version_id in (await self._session.execute(query)).all():
-            versions.setdefault(job_id, set()).add(version_id)
+        for job_id, promo, version_id, total in rows:
+            if net[job_id, promo] > 0 and int(total or 0) > 0:
+                versions.setdefault(job_id, set()).add(version_id)
         if not versions:
             return []
         jobs = await self._session.execute(
@@ -282,16 +294,11 @@ class LoyaltyReportService(LoyaltyLedger):
         out = []
         for job, name in jobs.all():
             total, _, items, freed = await self._job_facts(job)
-            amounts = [
-                qualifying_paid(
-                    total,
-                    items,
-                    scope=frozenset(uuid.UUID(s) for s in (await self._version(v)).service_ids),
-                    freed=freed,
-                )
-                for v in versions[job.id]
-            ]
-            out.append(StampedJob(job.id, name, as_aware(job.arrived_at), max(amounts)))
+            scopes = [(await self._version(v)).service_ids for v in versions[job.id]]
+            # La unión: lo que cuenta para alguna promo, una sola vez. Vacío = todos.
+            scope = frozenset(uuid.UUID(s) for ids in scopes for s in ids) if all(scopes) else None
+            amount = qualifying_paid(total, items, scope=scope or frozenset(), freed=freed)
+            out.append(StampedJob(job.id, name, as_aware(job.arrived_at), amount))
         return out
 
     # ── Lo público ────────────────────────────────────────────────────────────
@@ -315,6 +322,8 @@ class LoyaltyReportService(LoyaltyLedger):
                     for c in open_cards(v)
                 )
             }
+        if name == "VISITARON":
+            return set(snap.period_visits)
         if name == "VUELVEN":
             return {k for k, n in snap.period_visits.items() if n >= 2}
         if name == "INACTIVOS":
@@ -362,7 +371,7 @@ class LoyaltyReportService(LoyaltyLedger):
         days: int = DEFAULT_DAYS,
     ) -> CustomerList:
         await self._check(promo_id)
-        if name == "VUELVEN" and (date_from is None or date_to is None):
+        if name in ("VISITARON", "VUELVEN") and (date_from is None or date_to is None):
             raise GuardFailedError("this list needs a date range")
         bounds = (
             await self._bounds(date_from, date_to)

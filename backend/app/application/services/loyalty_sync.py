@@ -23,6 +23,7 @@ from app.domain.enums import (
     RewardStatus,
 )
 from app.domain.loyalty import (
+    MAX_CARDS_PER_MOVEMENT,
     CardState,
     Item,
     is_expired,
@@ -70,6 +71,11 @@ class LoyaltyLedger(ServiceBase):
                 {"key": f"loyalty:{self._tenant_id}:{customer_id}"},
             )
 
+    async def _lock_customers(self, *customer_ids: uuid.UUID | None) -> None:
+        """Siempre en el mismo orden y **antes** de tomar filas de premios: si no, se traban."""
+        for customer in sorted({c for c in customer_ids if c is not None}):
+            await self._lock_customer(customer)
+
     async def _latest_version(self, promo_id: uuid.UUID) -> LoyaltyPromoVersion:
         row = await self._session.scalar(
             select(LoyaltyPromoVersion)
@@ -113,16 +119,19 @@ class LoyaltyLedger(ServiceBase):
         return int(total or 0)
 
     async def _card_reward(self, card_id: uuid.UUID) -> Reward | None:
-        """El premio vivo (disponible o canjeado) que emitió la tarjeta."""
+        """El premio que consume la tarjeta: disponible, canjeado, o anulado **por el dueño**
+        (lleva motivo; el que anula el sistema al reabrir una tarjeta, no)."""
         row: Reward | None = await self._session.scalar(
             select(Reward)
             .where(
                 Reward.tenant_id == self._tenant_id,
                 Reward.card_id == card_id,
                 Reward.voided_at.is_(None),
-                Reward.status != RewardStatus.ANULADO,
+                (Reward.status != RewardStatus.ANULADO) | Reward.reason.is_not(None),
             )
             .limit(1)
+            .with_for_update()
+            .execution_options(populate_existing=True)
         )
         return row
 
@@ -171,6 +180,11 @@ class LoyaltyLedger(ServiceBase):
         reason: str | None = None,
     ) -> None:
         """Suma `amount` en la tarjeta abierta y, si sobra, en las siguientes (§1.3)."""
+        amount = await self._refill(
+            customer_id, promo.id, amount, source=source, job_id=job_id, reason=reason
+        )
+        if amount <= 0:
+            return
         latest = await self._latest_version(promo.id)
         current: LoyaltyCard | None = None
         room = 0
@@ -200,12 +214,55 @@ class LoyaltyLedger(ServiceBase):
             await self._entry(card, chunk, source, job_id=job_id, reason=reason)
             await self._complete_if_full(card)
 
+    async def _refill(
+        self,
+        customer_id: uuid.UUID,
+        promo_id: uuid.UUID,
+        amount: int,
+        *,
+        source: LoyaltyEntrySource,
+        job_id: uuid.UUID | None,
+        reason: str | None,
+    ) -> int:
+        """Una tarjeta con el premio usado que quedó `revisar` recupera sus sellos antes de que
+        se abra otra: corregir un cobro no puede fabricar un premio. Devuelve lo que sobra."""
+        for card in await self._cards(customer_id, promo_id):
+            if amount <= 0 or not card.needs_review:
+                continue
+            threshold = (await self._version(card.version_id)).threshold
+            take = min(amount, max(threshold - await self._progress(card.id), 0))
+            if take:
+                await self._entry(card, take, source, job_id=job_id, reason=reason)
+                amount -= take
+            card.needs_review = await self._progress(card.id) < threshold
+        await self._session.flush()
+        return amount
+
     async def _complete_if_full(self, card: LoyaltyCard) -> None:
         version = await self._version(card.version_id)
         if card.completed_at is not None or await self._progress(card.id) < version.threshold:
             return
         card.completed_at = utcnow()
         today = await self.local_day()
+        expires_on = today + timedelta(days=version.reward_days) if version.reward_days else None
+        # El que anuló el sistema al reabrir la tarjeta vuelve con su código: el cliente ya lo
+        # puede tener (corregir un cobro no lo cambia).
+        previous: Reward | None = await self._session.scalar(
+            select(Reward)
+            .where(
+                Reward.tenant_id == self._tenant_id,
+                Reward.card_id == card.id,
+                Reward.voided_at.is_(None),
+                Reward.status == RewardStatus.ANULADO,
+                Reward.reason.is_(None),
+            )
+            .limit(1)
+        )
+        if previous is not None:
+            previous.status = RewardStatus.DISPONIBLE
+            previous.expires_on = expires_on
+            await self._session.flush()
+            return
         self._session.add(
             Reward(
                 tenant_id=self._tenant_id,
@@ -219,9 +276,7 @@ class LoyaltyLedger(ServiceBase):
                 reward_service_id=version.reward_service_id,
                 reward_text=version.reward_text,
                 service_ids=list(version.service_ids),
-                expires_on=(
-                    today + timedelta(days=version.reward_days) if version.reward_days else None
-                ),
+                expires_on=expires_on,
                 status=RewardStatus.DISPONIBLE,
                 actor_user_id=self._actor_user_id,
             )
@@ -259,6 +314,14 @@ class LoyaltyLedger(ServiceBase):
             amount -= take
         await self._rebalance(customer_id, promo.id)
 
+    async def release(self, reward: Reward) -> None:
+        """Al quitar un canje, su tarjeta puede haber quedado incompleta: ahí el premio, que
+        ya no está usado, se anula (§1.3)."""
+        if reward.card_id is None or reward.customer_id is None or reward.promo_id is None:
+            return
+        await self._lock_customers(reward.customer_id)
+        await self._rebalance(reward.customer_id, reward.promo_id)
+
     async def _rebalance(self, customer_id: uuid.UUID, promo_id: uuid.UUID) -> None:
         """§1.3 «Al descontar»."""
         cards = await self._cards(customer_id, promo_id)
@@ -272,7 +335,7 @@ class LoyaltyLedger(ServiceBase):
                     progress=await self._progress(card.id),
                     threshold=(await self._version(card.version_id)).threshold,
                     completed=card.completed_at is not None,
-                    locked=reward is not None and reward.status == RewardStatus.CANJEADO,
+                    locked=reward is not None and reward.status != RewardStatus.DISPONIBLE,
                 )
             )
         plan = plan_rebalance(states)
@@ -286,8 +349,7 @@ class LoyaltyLedger(ServiceBase):
                 reward.status = RewardStatus.ANULADO
         for card, state in zip(cards, states, strict=True):
             progress = await self._progress(card.id)
-            if state.locked and progress < state.threshold:
-                card.needs_review = True
+            card.needs_review = state.locked and progress < state.threshold
             if progress == 0 and card.completed_at is None:
                 card.voided_at = utcnow()
                 card.void_reason = VoidReason.ERROR_DE_CARGA
@@ -377,8 +439,7 @@ class LoyaltyLedger(ServiceBase):
         customers = {c for _, c in current}
         if job.customer_id is not None:
             customers.add(job.customer_id)
-        for customer in sorted(customers):
-            await self._lock_customer(customer)
+        await self._lock_customers(*customers)
         current = await self._job_entries(job.id)  # releído con el candado tomado
 
         total, balance, items, freed = await self._job_facts(job)
@@ -388,14 +449,18 @@ class LoyaltyLedger(ServiceBase):
         for promo in promos:
             desired = 0
             if qualifies and job.customer_id is not None and await self._in_period(promo.id, job):
-                version = await self._version_for(promo, job.customer_id, job.id)
+                version = await self._version_for(promo, job.customer_id, job.id, day)
                 paid = qualifying_paid(
                     total,
                     items,
                     scope=frozenset(uuid.UUID(s) for s in version.service_ids),
                     freed=freed,
                 )
-                desired = paid if promo.earn_type == EarnType.GASTO else int(paid > 0)
+                desired = (
+                    min(paid, version.threshold * MAX_CARDS_PER_MOVEMENT)
+                    if promo.earn_type == EarnType.GASTO
+                    else int(paid > 0)
+                )
             annotated = {c: n for (p, c), n in current.items() if p == promo.id}
             if job.customer_id is not None:
                 annotated.setdefault(job.customer_id, 0)
@@ -423,7 +488,7 @@ class LoyaltyLedger(ServiceBase):
                     )
 
     async def _version_for(
-        self, promo: LoyaltyPromo, customer_id: uuid.UUID, job_id: uuid.UUID
+        self, promo: LoyaltyPromo, customer_id: uuid.UUID, job_id: uuid.UUID, day: date
     ) -> LoyaltyPromoVersion:
         """La regla con la que se mide el trabajo: la de la tarjeta donde ya está, o la de la
         tarjeta abierta, o la vigente."""
@@ -441,12 +506,29 @@ class LoyaltyLedger(ServiceBase):
         )
         if version_id is None:
             for card in reversed(await self._cards(customer_id, promo.id)):
-                if card.completed_at is None:
+                if card.completed_at is None and not is_expired(card.expires_on, today=day):
                     version_id = card.version_id
                     break
         if version_id is None:
             return await self._latest_version(promo.id)
         return await self._version(version_id)
+
+
+async def lock_reward_customers(
+    session: object, tenant_id: uuid.UUID, actor_user_id: uuid.UUID | None, *ids: uuid.UUID | None
+) -> None:
+    """Punto de entrada de `JobService` antes de tocar la fila de un premio."""
+    ledger = LoyaltyLedger(session, tenant_id, actor_user_id)  # type: ignore[arg-type]
+    await ledger._lock_customers(*ids)
+
+
+async def release_reward_card(
+    session: object, tenant_id: uuid.UUID, actor_user_id: uuid.UUID | None, reward: Reward
+) -> None:
+    """Punto de entrada de `JobService` al quitar o liberar un canje."""
+    ledger = LoyaltyLedger(session, tenant_id, actor_user_id)  # type: ignore[arg-type]
+    await ledger._enter()
+    await ledger.release(reward)
 
 
 async def sync_job(

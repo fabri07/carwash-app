@@ -1591,7 +1591,7 @@ export interface paths {
         };
         /**
          * List Loyalty Customers
-         * @description Avance por cliente. `VUELVEN` pide `from` y `to`; `INACTIVOS` y `POR_VENCER`, `days`.
+         * @description Avance por cliente. `VISITARON`/`VUELVEN` piden fechas; `INACTIVOS`/`POR_VENCER`, `days`.
          */
         get: operations["list_loyalty_customers_v1_loyalty_customers_get"];
         put?: never;
@@ -12384,7 +12384,7 @@ export interface operations {
     list_loyalty_customers_v1_loyalty_customers_get: {
         parameters: {
             query?: {
-                filter?: "TODOS" | "CON_TARJETA" | "A_UNO" | "VUELVEN" | "INACTIVOS" | "POR_VENCER";
+                filter?: "TODOS" | "CON_TARJETA" | "A_UNO" | "VISITARON" | "VUELVEN" | "INACTIVOS" | "POR_VENCER";
                 promo_id?: string | null;
                 from?: string | null;
                 to?: string | null;

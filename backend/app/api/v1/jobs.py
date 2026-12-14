@@ -31,6 +31,7 @@ from app.application.services.customer_service import CustomerService
 from app.application.services.errors import (
     BlockedError,
     IdempotencyKeyReusedError,
+    OwnerRequiredError,
     SlotTakenError,
 )
 from app.application.services.job_service import JobService, RetroPayment
@@ -109,6 +110,8 @@ async def guard_operation[T](call: Coroutine[Any, Any, T]) -> T:
         raise _conflict(ErrorCode.SLOT_TAKEN, exc) from exc
     except BlockedError as exc:
         raise _conflict(ErrorCode.BLOCKED, exc) from exc
+    except OwnerRequiredError as exc:
+        raise ApiError(status.HTTP_403_FORBIDDEN, ErrorCode.FORBIDDEN, str(exc)) from exc
     except (
         GuardFailedError,
         InvalidParameterError,
@@ -424,19 +427,16 @@ async def assign_customer(
 ) -> JobResponse:
     """Pone el cliente de un trabajo (existente, o nuevo por nombre y teléfono) para que sume.
     Cambiar uno ya puesto es del dueño y con motivo."""
-    customer_id = body.customer_id
-    if customer_id is None:
-        await guard_operation(_jobs(session, user).history(id))  # 404 antes de crear a nadie
-        resolution = await guard_operation(
-            CustomerService(session, user.tenant_id, user.id).resolve_by_phone(
-                body.phone, name=(body.name or "").strip() or NO_NAME
-            )
-        )
-        customer_id = resolution.customer.id
+
+    async def new_customer() -> uuid.UUID:
+        customers = CustomerService(session, user.tenant_id, user.id)
+        name = (body.name or "").strip() or NO_NAME
+        return (await customers.resolve_by_phone(body.phone, name=name)).customer.id
+
     await guard_operation(
         _jobs(session, user).assign_customer(
             id,
-            customer_id,
+            body.customer_id or new_customer,
             idempotency_key=idempotency_key,
             occurred_at=body.occurred_at,
             is_owner=user.role == Role.OWNER,

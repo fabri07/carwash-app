@@ -23,7 +23,7 @@ Usage:
 
 import os
 import re
-from typing import Any, Literal
+from typing import Any, Literal, cast
 
 import sentry_sdk
 from sentry_sdk.integrations.fastapi import FastApiIntegration
@@ -31,6 +31,8 @@ from sentry_sdk.integrations.starlette import StarletteIntegration
 from sentry_sdk.types import Event, Hint, SamplingContext
 
 from app.config.settings import get_settings
+from app.domain.booking_code import CODE_ALPHABET
+from app.domain.loyalty import REWARD_CODE_LENGTH, REWARD_CODE_PREFIX
 from app.observability.logger import get_logger
 
 logger = get_logger(__name__)
@@ -47,6 +49,12 @@ _SENSITIVE_KEY_RE = re.compile(
     r"description|concept|notes|employee_name)",
     re.IGNORECASE,
 )
+# F7C §9: nombre, código de premio y motivos. Por nombre **exacto**: `status_code` se conserva.
+_SENSITIVE_EXACT_KEYS = frozenset({"code", "reason", "name", "text", "reward_text"})
+_SENSITIVE_QUERY_RE = re.compile(r"(?:^|&)(?:code|reason|name|text)=", re.IGNORECASE)
+_REWARD_CODE_RE = re.compile(rf"\b{REWARD_CODE_PREFIX}[{CODE_ALPHABET}]{{{REWARD_CODE_LENGTH}}}\b")
+#: El mensaje de un error de base trae los parámetros y la fila: no viaja.
+_DB_MODULES = ("sqlalchemy", "asyncpg", "psycopg2", "sqlite3")
 # Red de seguridad adicional por VALOR, para el caso de una clave genérica
 # (ej. `value`, `x`) que en los hechos contiene una patente o un DNI.
 # Patente: formato Mercosur `AA123BB` y formato viejo `AAA123`.
@@ -57,12 +65,20 @@ _DNI_VALUE_RE = re.compile(r"\b\d{7,8}\b")
 
 
 def _contains_pii_value(value: str) -> bool:
-    return bool(_PATENTE_VALUE_RE.search(value) or _DNI_VALUE_RE.search(value))
+    return bool(
+        _PATENTE_VALUE_RE.search(value)
+        or _DNI_VALUE_RE.search(value)
+        or _REWARD_CODE_RE.search(value)
+    )
 
 
 def _redact_value(key: str, value: Any) -> Any:
-    if _SENSITIVE_KEY_RE.search(key):
+    if _SENSITIVE_KEY_RE.search(key) or key.lower() in _SENSITIVE_EXACT_KEYS:
         return _REDACTED
+    if isinstance(value, dict):
+        return _scrub_mapping(value)
+    if isinstance(value, list):
+        return [_redact_value("", item) for item in value]
     if isinstance(value, str) and _contains_pii_value(value):
         return _REDACTED
     return value
@@ -81,7 +97,9 @@ def _scrub_event(event: Event, hint: Hint) -> Event | None:
             request["headers"] = _scrub_mapping(headers)
         query_string = request.get("query_string")
         if isinstance(query_string, str) and (
-            _SENSITIVE_KEY_RE.search(query_string) or _contains_pii_value(query_string)
+            _SENSITIVE_KEY_RE.search(query_string)
+            or _SENSITIVE_QUERY_RE.search(query_string)
+            or _contains_pii_value(query_string)
         ):
             request["query_string"] = _REDACTED
         data = request.get("data")
@@ -93,6 +111,8 @@ def _scrub_event(event: Event, hint: Hint) -> Event | None:
     exception = event.get("exception")
     if isinstance(exception, dict):
         for exc_value in exception.get("values") or []:
+            if str(exc_value.get("module") or "").startswith(_DB_MODULES):
+                exc_value["value"] = _REDACTED
             stacktrace = exc_value.get("stacktrace") or {}
             for frame in stacktrace.get("frames") or []:
                 frame_vars = frame.get("vars")
@@ -125,6 +145,21 @@ def _resolve_release() -> str:
 
 
 _EXCLUDED_PATHS = ("/health", "/ready")
+
+
+def _scrub_transaction(event: Event, hint: Hint) -> Event | None:
+    """Las trazas no pasan por `before_send`: la query string y los datos de cada span."""
+    _scrub_event(event, hint)
+    for span in cast(list[dict[str, Any]], event.get("spans") or []):
+        data = span.get("data")
+        if isinstance(data, dict):
+            span["data"] = _scrub_mapping(
+                {k: _REDACTED if k in ("http.query", "url.query") else v for k, v in data.items()}
+            )
+        description = span.get("description")
+        if isinstance(description, str) and "?" in description:
+            span["description"] = description.split("?", 1)[0]
+    return event
 
 
 def _traces_sampler(sampling_context: SamplingContext) -> float:
@@ -182,6 +217,7 @@ def sdk_options(service: Literal["web"]) -> dict[str, Any]:
         # no alcanza: una variable `x` con la contraseña pasaría. No se mandan.
         "include_local_variables": False,
         "before_send": _scrub_event,
+        "before_send_transaction": _scrub_transaction,
         "integrations": [FastApiIntegration(), StarletteIntegration()],
     }
 

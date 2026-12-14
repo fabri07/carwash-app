@@ -32,7 +32,7 @@ a propósito, pero tampoco lo deshace.
 """
 
 import uuid
-from collections.abc import Sequence
+from collections.abc import Awaitable, Callable, Coroutine, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any, NamedTuple
@@ -54,9 +54,15 @@ from app.application.services._payments import PaymentInput, create_payment, voi
 from app.application.services.errors import (
     IdempotencyKeyReusedError,
     NotFoundError,
+    OwnerRequiredError,
     QuoteAlreadyUsedError,
 )
-from app.application.services.loyalty_sync import LoyaltyLedger, sync_job
+from app.application.services.loyalty_sync import (
+    LoyaltyLedger,
+    lock_reward_customers,
+    release_reward_card,
+    sync_job,
+)
 from app.domain.booking_state import BookingAction, next_booking_status
 from app.domain.delay import arrival_delay_min
 from app.domain.deposit import SERVICE_PAYMENT_KINDS, balance_due, net_paid, total_agreed
@@ -297,11 +303,15 @@ class JobService(ServiceBase):
     async def _sync_loyalty(self, job: Job) -> None:
         """FASE-7C §1.2: en un SAVEPOINT propio. Si falla, el cobro se guarda igual y el dueño
         lo corrige con «Recalcular»."""
-        job_id = job.id
+        await self._safely(
+            job.id, sync_job(self._session, self._tenant_id, self._actor_user_id, job)
+        )
+
+    async def _safely(self, job_id: uuid.UUID, work: Coroutine[Any, Any, None]) -> None:
         await self._session.flush()
         try:
             async with self._session.begin_nested():
-                await sync_job(self._session, self._tenant_id, self._actor_user_id, job)
+                await work
         except Exception as exc:  # el cobro no depende de los sellos
             logger.error("loyalty.sync_failed", job_id=str(job_id), error=type(exc).__name__)
             sentry_sdk.capture_exception(exc)
@@ -1187,7 +1197,20 @@ class JobService(ServiceBase):
 
     # ── Premios y cliente (F7C) ───────────────────────────────────────────────
 
+    async def _lock_reward_owners(self, job: Job, *where: Any) -> None:
+        """El candado del cliente va **antes** que la fila del premio, como en la
+        sincronización: al revés, canjear y anular un cobro a la vez se traban."""
+        owner = await self._session.scalar(
+            select(Reward.customer_id).where(Reward.tenant_id == self._tenant_id, *where)
+        )
+        await lock_reward_customers(
+            self._session, self._tenant_id, self._actor_user_id, job.customer_id, owner
+        )
+
     async def _job_reward(self, job: Job) -> Reward | None:
+        await self._lock_reward_owners(
+            job, Reward.job_id == job.id, Reward.status == RewardStatus.CANJEADO
+        )
         row: Reward | None = await self._session.scalar(
             select(Reward)
             .where(
@@ -1220,6 +1243,7 @@ class JobService(ServiceBase):
             return job
         apply_event(job.status, _E.REWARD_APPLIED)
         chosen = Reward.id == reward_id if code is None else Reward.code == code.strip().upper()
+        await self._lock_reward_owners(job, Reward.voided_at.is_(None), chosen)
         reward = await self._session.scalar(
             select(Reward)
             .where(Reward.tenant_id == self._tenant_id, Reward.voided_at.is_(None), chosen)
@@ -1288,6 +1312,10 @@ class JobService(ServiceBase):
             metadata=metadata,
             changes={"reward_discount_cents": 0},
         )
+        await self._safely(
+            job.id,
+            release_reward_card(self._session, self._tenant_id, self._actor_user_id, reward),
+        )
 
     async def remove_reward(
         self,
@@ -1313,7 +1341,7 @@ class JobService(ServiceBase):
         cleaned = (reason or "").strip() or None
         if job.status in _SETTLED_STATUSES:
             if not is_owner:
-                raise GuardFailedError("only the owner removes a reward from a settled job")
+                raise OwnerRequiredError("only the owner removes a reward from a settled job")
             cleaned = require_reason(cleaned)
         await self._release_reward(job, reward, key=key, occurred_at=occurred_at, reason=cleaned)
         await self._settle_if_paid(job, key, occurred_at)
@@ -1323,7 +1351,7 @@ class JobService(ServiceBase):
     async def assign_customer(
         self,
         job_id: uuid.UUID,
-        customer_id: uuid.UUID,
+        customer_id: uuid.UUID | Callable[[], Awaitable[uuid.UUID]],
         *,
         idempotency_key: str,
         occurred_at: datetime,
@@ -1339,13 +1367,16 @@ class JobService(ServiceBase):
         if await self._replay(key, job.id, _E.CUSTOMER_ASSIGNED) is not None:
             return job
         apply_event(job.status, _E.CUSTOMER_ASSIGNED)
+        if callable(customer_id):
+            # Después del replay: un reenvío no crea otro cliente.
+            customer_id = await customer_id()
         await self._require(CustomerRepository(self._session), customer_id)
         if job.customer_id == customer_id:
             return job
         metadata: dict[str, Any] = {"customer_id": str(customer_id)}
         if job.customer_id is not None:
             if not is_owner:
-                raise GuardFailedError("only the owner changes the customer of a job")
+                raise OwnerRequiredError("only the owner changes the customer of a job")
             metadata["reason"] = require_reason(reason)
             metadata["previous_customer_id"] = str(job.customer_id)
             reward = await self._job_reward(job)

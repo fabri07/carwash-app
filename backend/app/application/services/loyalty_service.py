@@ -20,7 +20,7 @@ from app.domain.enums import (
 )
 from app.domain.exceptions import GuardFailedError
 from app.domain.job_state import require_reason
-from app.domain.loyalty import is_expired
+from app.domain.loyalty import MAX_CARDS_PER_MOVEMENT, is_expired
 from app.domain.void import VoidReason
 from app.persistence.models import (
     Customer,
@@ -162,7 +162,8 @@ class LoyaltyService(LoyaltyLedger):
                 LoyaltyPromo.id == promo_id,
                 LoyaltyPromo.voided_at.is_(None),
             )
-            .with_for_update()
+            # `FOR NO KEY UPDATE`: no choca con la FK de una tarjeta que se está abriendo.
+            .with_for_update(key_share=True)
         )
         if promo is None:
             raise NotFoundError("loyalty_promos", promo_id)
@@ -253,7 +254,15 @@ class LoyaltyService(LoyaltyLedger):
     async def open_cards(self, promo_id: uuid.UUID) -> int:
         """Cuántas tarjetas a medias y vigentes tiene la promo (lo que se pierde al eliminarla)."""
         await self._enter()
-        await self._promo(promo_id)
+        found = await self._session.scalar(  # lectura: sin `_promo`, que bloquea la fila
+            select(LoyaltyPromo.id).where(
+                LoyaltyPromo.tenant_id == self._tenant_id,
+                LoyaltyPromo.id == promo_id,
+                LoyaltyPromo.voided_at.is_(None),
+            )
+        )
+        if found is None:
+            raise NotFoundError("loyalty_promos", promo_id)
         today = await self.local_day()
         rows = await self._session.scalars(
             select(LoyaltyCard).where(
@@ -327,6 +336,8 @@ class LoyaltyService(LoyaltyLedger):
         await self._require_customer(customer_id)
         promo = await self._promo(promo_id)
         await self._lock_customer(customer_id)
+        if delta > (await self._latest_version(promo.id)).threshold * MAX_CARDS_PER_MOVEMENT:
+            raise GuardFailedError(f"one adjustment fills at most {MAX_CARDS_PER_MOVEMENT} cards")
         if delta > 0:
             await self._add(
                 customer_id,
@@ -351,6 +362,7 @@ class LoyaltyService(LoyaltyLedger):
         """Vuelve a sincronizar los trabajos del cliente. No reconstruye: agrega diferencias."""
         await self._enter()
         await self._require_customer(customer_id)
+        await self._lock_customer(customer_id)
         annotated = (
             select(LoyaltyEntry.job_id)
             .join(LoyaltyCard, LoyaltyCard.id == LoyaltyEntry.card_id)
@@ -368,6 +380,7 @@ class LoyaltyService(LoyaltyLedger):
                 (Job.customer_id == customer_id) | Job.id.in_(annotated),
             )
             .order_by(Job.arrived_at, Job.id)
+            .execution_options(populate_existing=True)
         )
         for job in jobs.all():
             await self.sync(job)

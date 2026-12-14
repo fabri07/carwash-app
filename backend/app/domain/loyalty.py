@@ -15,6 +15,9 @@ from app.domain.enums import RewardKind
 from app.domain.exceptions import InvalidAmountError
 from app.domain.money import apply_bps
 
+#: Tope de tarjetas que puede llenar un movimiento (un umbral o un ajuste mal escritos no
+#: abren miles).
+MAX_CARDS_PER_MOVEMENT = 20
 REWARD_CODE_PREFIX = "P-"
 REWARD_CODE_LENGTH = 6
 
@@ -30,7 +33,7 @@ class CardState(NamedTuple):
     progress: int
     threshold: int
     completed: bool
-    #: El premio ya se usó: la tarjeta no se reabre ni pide sellos prestados.
+    #: El premio ya se usó o lo anuló el dueño: la tarjeta no se reabre ni pide prestado.
     locked: bool = False
 
 

@@ -88,6 +88,31 @@ describe("sentryScrub (patente es el PII fuerte)", () => {
   });
 });
 
+describe("sentryScrub (fidelidad, F7C §9)", () => {
+  it("redacta las claves que llevan código, motivo o nombre", () => {
+    for (const key of ["code", "reason", "name", "text", "reward_text"]) {
+      expect(redactValue(key, "x")).toBe(REDACTED);
+    }
+    expect(redactValue("postcode_count", 3)).toBe(3);
+  });
+
+  it("el código de premio no viaja en la URL, los breadcrumbs ni los spans", () => {
+    const event = {
+      request: { query_string: "code=abc", url: "https://x.test/v1/r/lookup?code=P-ABC234" },
+      breadcrumbs: [{ data: { url: "/v1/loyalty/rewards/lookup?code=P-ABC234" } }],
+      spans: [
+        {
+          description: "GET /v1/loyalty/rewards/lookup?code=P-ABC234",
+          data: { url: "/lookup?code=P-ABC234", "http.query": "code=P-ABC234" },
+        },
+      ],
+    } as unknown as ErrorEvent;
+    const out = scrubSentryEvent(event, {} as EventHint)!;
+    expect(out.request!.query_string).toBe(REDACTED);
+    expect(JSON.stringify(out)).not.toMatch(/P-ABC234|code=abc/);
+  });
+});
+
 describe("errors", () => {
   it("prioriza el código del contrato", () => {
     const e = httpError(401, { detail: { code: "INVALID_CREDENTIALS", message: "x" } });

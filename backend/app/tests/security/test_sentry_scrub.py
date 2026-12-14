@@ -10,7 +10,7 @@ def test_patente_redactada_en_headers_query_body_vars_breadcrumbs_y_extra():
         "request": {
             "headers": {"X-Custom": PATENTE, "Cookie": "access_token=x", "Accept": "json"},
             "query_string": f"q={PATENTE}",
-            "data": {"valor": PATENTE, "name": "ok"},
+            "data": {"valor": PATENTE, "size": "ok"},
         },
         "exception": {"values": [{"stacktrace": {"frames": [{"vars": {"x": f"auto {PATENTE}"}}]}}]},
         "breadcrumbs": {"values": [{"data": {"url": f"/v1/x?p={PATENTE}"}}]},
@@ -22,7 +22,7 @@ def test_patente_redactada_en_headers_query_body_vars_breadcrumbs_y_extra():
     assert req["headers"]["Cookie"] == "[Filtered]"
     assert req["headers"]["Accept"] == "json"
     assert req["query_string"] == "[Filtered]"
-    assert req["data"] == {"valor": "[Filtered]", "name": "ok"}
+    assert req["data"] == {"valor": "[Filtered]", "size": "ok"}
     assert out["exception"]["values"][0]["stacktrace"]["frames"][0]["vars"]["x"] == "[Filtered]"
     assert out["breadcrumbs"]["values"][0]["data"]["url"] == "[Filtered]"
     assert out["extra"] == {"patente": "[Filtered]", "dni_like": "[Filtered]"}

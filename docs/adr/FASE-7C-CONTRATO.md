@@ -75,6 +75,14 @@ con la suma de sus movimientos y agrega la diferencia. Es idempotente y **nunca 
   `DESACTIVADO`): además sale de la lista y sus tarjetas abiertas quedan descartadas; la pantalla dice
   cuántas antes de confirmar.
 
+- Al volver a sumar, primero se reponen las tarjetas premiadas marcadas `revisar`: corregir un cobro no
+  fabrica un premio. Una tarjeta vencida no fija la regla con la que se mide un trabajo.
+- Un movimiento (un cobro o un ajuste a mano) llena como mucho 20 tarjetas; lo que excede no cuenta.
+  Quitar o liberar un canje vuelve a revisar su tarjeta.
+- Un premio de tarjeta que **el dueño anula a mano** consume la tarjeta: no vuelve a salir aunque se
+  corrijan sus cobros. El que anula el sistema al reabrir una tarjeta **revive con el mismo código**
+  cuando la tarjeta se vuelve a completar, con el vencimiento contado desde ese día.
+
 ### 1.4 Premios y canje
 
 - Estados guardados: `DISPONIBLE`, `CANJEADO`, `ANULADO`. **Vencido** se deriva de `expires_on` (fecha
@@ -166,7 +174,7 @@ ajeno 404; permiso faltante 403. Colecciones paginadas (ADR-0006).
 | `GET/POST /loyalty/campaigns`, `POST …/preview`, `…/{id}/send`, `…/{id}/cancel`, `GET …/{id}` | dueño | 7C.5 |
 
 **Filtros** (enmienda de 7C.1): `/loyalty/customers?filter=` admite `TODOS`, `CON_TARJETA`, `A_UNO`,
-`VUELVEN` (con `from`/`to`), `INACTIVOS` y `POR_VENCER` (con `days`, 30 por defecto);
+`VISITARON` y `VUELVEN` (con `from`/`to`), `INACTIVOS` y `POR_VENCER` (con `days`, 30 por defecto);
 `/loyalty/rewards?status=` admite `DISPONIBLE`, `CANJEADO`, `ANULADO` y `VENCIDO` (derivado). Una
 **visita** es un trabajo con cliente que no se canceló por demora. La lista de «plata de trabajos que
 sumaron» es `/loyalty/summary/jobs`.
@@ -180,8 +188,8 @@ sumaron» es `/loyalty/summary/jobs`.
 | Premios disponibles | Disponibles y no vencidos, hoy. |
 | Canjeados / vencidos | Con canje o vencimiento dentro del período. |
 | Costo de premios | Σ `reward_discount_cents` de los trabajos con canje en el período. |
-| Plata de trabajos que sumaron | Σ `pagado_que_cuenta` de los trabajos con sello en el período, cada trabajo una vez. |
-| Vuelven | De los clientes con visita en el período, cuántos tienen 2 o más. |
+| Plata de trabajos que sumaron | Σ `pagado_que_cuenta` de los trabajos con sello en el período, cada trabajo una vez. Con varias promos, la unión de sus alcances. |
+| Vuelven | De los clientes con visita en el período, cuántos tienen 2 o más. El total es la lista `VISITARON`. |
 
 Cada número abre la lista que lo forma, y la lista tiene que dar el mismo número.
 

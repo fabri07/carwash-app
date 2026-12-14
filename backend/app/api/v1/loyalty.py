@@ -187,7 +187,7 @@ async def list_loyalty_customers(
     date_to: OptionalTo = None,
     days: Annotated[int, Query(ge=1, le=3650)] = 30,
 ) -> PaginatedResponse[LoyaltyCustomerResponse]:
-    """Avance por cliente. `VUELVEN` pide `from` y `to`; `INACTIVOS` y `POR_VENCER`, `days`."""
+    """Avance por cliente. `VISITARON`/`VUELVEN` piden fechas; `INACTIVOS`/`POR_VENCER`, `days`."""
     result = await guard_loyalty(
         _reports(session, user).customers(
             filter,

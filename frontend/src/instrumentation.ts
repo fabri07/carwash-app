@@ -9,6 +9,7 @@ export function register() {
     sendDefaultPii: false,
     tracesSampleRate: 0.1,
     beforeSend: scrubSentryEvent,
+    beforeSendTransaction: scrubSentryEvent,
   });
 }
 

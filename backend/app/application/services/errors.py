@@ -26,6 +26,10 @@ class IdempotencyKeyReusedError(DomainError):
         super().__init__(f"idempotency key already used for a different operation: {key!r}")
 
 
+class OwnerRequiredError(GuardFailedError):
+    """La acción es solo del dueño y la pidió otro. La API la traduce a 403."""
+
+
 class SlotTakenError(DomainError):
     """El `EXCLUDE` de `bookings` rechazó el intervalo: el puesto está ocupado (§1.3)."""
 
