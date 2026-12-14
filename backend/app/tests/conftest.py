@@ -29,7 +29,9 @@ from collections.abc import AsyncGenerator  # noqa: E402
 import pytest  # noqa: E402
 import pytest_asyncio  # noqa: E402
 from httpx import ASGITransport, AsyncClient  # noqa: E402
+from sqlalchemy.dialects.postgresql import UUID  # noqa: E402
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, create_async_engine  # noqa: E402
+from sqlalchemy.ext.compiler import compiles  # noqa: E402
 
 from app.config.settings import get_settings  # noqa: E402
 from app.domain.permissions import ALL_PERMISSIONS, Permission, sorted_permissions  # noqa: E402
@@ -55,6 +57,13 @@ pytest_plugins = ["app.tests.conftest_pg"]
 _security._pwd_context.update(bcrypt__rounds=4)
 
 TEST_PASSWORD = "correct-horse-battery"
+
+
+@compiles(UUID, "sqlite")
+def _uuid_como_texto(_type: object, _compiler: object, **_kw: object) -> str:
+    """SQLite da afinidad numérica a `UUID`: un id como `…1e9…` se guardaba como número y la
+    suite fallaba al azar. Postgres no cambia."""
+    return "CHAR(32)"
 
 
 class FakeRedis:
