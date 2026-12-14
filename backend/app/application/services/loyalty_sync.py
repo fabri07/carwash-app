@@ -6,6 +6,7 @@ movimientos son append-only y el avance es su suma.
 """
 
 import uuid
+from collections.abc import Callable
 from datetime import date, timedelta
 from zoneinfo import ZoneInfo
 
@@ -178,10 +179,19 @@ class LoyaltyLedger(ServiceBase):
         source: LoyaltyEntrySource,
         job_id: uuid.UUID | None = None,
         reason: str | None = None,
+        version: LoyaltyPromoVersion | None = None,
     ) -> None:
-        """Suma `amount` en la tarjeta abierta y, si sobra, en las siguientes (§1.3)."""
+        """Suma `amount` en la tarjeta abierta y, si sobra, en las siguientes (§1.3).
+
+        `version`: la regla con la que se midió el trabajo (`None` en un ajuste a mano)."""
         amount = await self._refill(
-            customer_id, promo.id, amount, source=source, job_id=job_id, reason=reason
+            customer_id,
+            promo.id,
+            amount,
+            version=version,
+            source=source,
+            job_id=job_id,
+            reason=reason,
         )
         if amount <= 0:
             return
@@ -195,9 +205,16 @@ class LoyaltyLedger(ServiceBase):
                 room = max(threshold - await self._progress(card.id), 0)
                 break
         chunks = split_progress(amount=amount, room=room, threshold=latest.threshold)
+        # El tope es de tarjetas, no de importe: un umbral que baja no abre cientos. Las que el
+        # trabajo ya tiene cuentan, así que sincronizar de nuevo no agrega otras.
+        used = await self._job_cards(job_id)
         for index, chunk in enumerate(chunks):
             if index == 0 and room > 0 and current is not None:
                 card = current
+                if card.id not in used and len(used) >= MAX_CARDS_PER_MOVEMENT:
+                    break
+            elif len(used) >= MAX_CARDS_PER_MOVEMENT:
+                break
             else:
                 card = LoyaltyCard(
                     tenant_id=self._tenant_id,
@@ -211,8 +228,21 @@ class LoyaltyLedger(ServiceBase):
                 )
                 self._session.add(card)
                 await self._session.flush()
+            used.add(card.id)
             await self._entry(card, chunk, source, job_id=job_id, reason=reason)
             await self._complete_if_full(card)
+
+    async def _job_cards(self, job_id: uuid.UUID | None) -> set[uuid.UUID]:
+        """Las tarjetas donde el trabajo tiene sellos netos."""
+        if job_id is None:
+            return set()
+        rows = await self._session.scalars(
+            select(LoyaltyEntry.card_id)
+            .where(LoyaltyEntry.tenant_id == self._tenant_id, LoyaltyEntry.job_id == job_id)
+            .group_by(LoyaltyEntry.card_id)
+            .having(func.sum(LoyaltyEntry.delta) > 0)
+        )
+        return set(rows.all())
 
     async def _refill(
         self,
@@ -220,6 +250,7 @@ class LoyaltyLedger(ServiceBase):
         promo_id: uuid.UUID,
         amount: int,
         *,
+        version: LoyaltyPromoVersion | None,
         source: LoyaltyEntrySource,
         job_id: uuid.UUID | None,
         reason: str | None,
@@ -229,7 +260,11 @@ class LoyaltyLedger(ServiceBase):
         for card in await self._cards(customer_id, promo_id):
             if amount <= 0 or not card.needs_review:
                 continue
-            threshold = (await self._version(card.version_id)).threshold
+            rule = await self._version(card.version_id)
+            # Con otro alcance, el evento siguiente mediría el trabajo distinto y lo borraría.
+            if version is not None and set(rule.service_ids) != set(version.service_ids):
+                continue
+            threshold = rule.threshold
             take = min(amount, max(threshold - await self._progress(card.id), 0))
             if take:
                 await self._entry(card, take, source, job_id=job_id, reason=reason)
@@ -245,20 +280,30 @@ class LoyaltyLedger(ServiceBase):
         card.completed_at = utcnow()
         today = await self.local_day()
         expires_on = today + timedelta(days=version.reward_days) if version.reward_days else None
-        # El que anuló el sistema al reabrir la tarjeta vuelve con su código: el cliente ya lo
-        # puede tener (corregir un cobro no lo cambia).
+        # El que anuló el sistema vuelve con su código: el cliente ya lo puede tener (corregir un
+        # cobro no lo cambia). Si el trabajo era el único de la tarjeta, ella quedó descartada.
         previous: Reward | None = await self._session.scalar(
             select(Reward)
+            .join(LoyaltyCard, LoyaltyCard.id == Reward.card_id)
             .where(
                 Reward.tenant_id == self._tenant_id,
-                Reward.card_id == card.id,
+                Reward.customer_id == card.customer_id,
+                Reward.promo_id == card.promo_id,
                 Reward.voided_at.is_(None),
                 Reward.status == RewardStatus.ANULADO,
                 Reward.reason.is_(None),
+                (Reward.card_id == card.id) | LoyaltyCard.voided_at.is_not(None),
             )
+            .order_by((Reward.card_id == card.id).desc(), Reward.created_at, Reward.id)
             .limit(1)
         )
         if previous is not None:
+            previous.card_id = card.id
+            previous.kind = version.reward_kind
+            previous.reward_value = version.reward_value
+            previous.reward_service_id = version.reward_service_id
+            previous.reward_text = version.reward_text
+            previous.service_ids = list(version.service_ids)
             previous.status = RewardStatus.DISPONIBLE
             previous.expires_on = expires_on
             await self._session.flush()
@@ -295,15 +340,7 @@ class LoyaltyLedger(ServiceBase):
     ) -> None:
         """Descuenta `amount`: primero de las tarjetas donde lo había puesto ese trabajo."""
         cards = await self._cards(customer_id, promo.id)
-        own: set[uuid.UUID] = set()
-        if job_id is not None:
-            rows = await self._session.execute(
-                select(LoyaltyEntry.card_id)
-                .where(LoyaltyEntry.tenant_id == self._tenant_id, LoyaltyEntry.job_id == job_id)
-                .group_by(LoyaltyEntry.card_id)
-                .having(func.sum(LoyaltyEntry.delta) > 0)
-            )
-            own = {row[0] for row in rows.all()}
+        own = await self._job_cards(job_id)
         ordered = list(reversed(cards))
         ordered.sort(key=lambda c: c.id not in own)
         for card in ordered:
@@ -446,21 +483,19 @@ class LoyaltyLedger(ServiceBase):
         qualifies = job.customer_id is not None and job.status in _PAID_STATUSES and balance <= 0
         day = await self.local_day(job.arrived_at)
 
+        def counted(rule: LoyaltyPromoVersion) -> int:
+            scope = frozenset(uuid.UUID(s) for s in rule.service_ids)
+            return qualifying_paid(total, items, scope=scope, freed=freed)
+
         for promo in promos:
             desired = 0
+            version: LoyaltyPromoVersion | None = None
             if qualifies and job.customer_id is not None and await self._in_period(promo.id, job):
-                version = await self._version_for(promo, job.customer_id, job.id, day)
-                paid = qualifying_paid(
-                    total,
-                    items,
-                    scope=frozenset(uuid.UUID(s) for s in version.service_ids),
-                    freed=freed,
+                version = await self._version_for(
+                    promo.id, job.customer_id, job.id, day, counts=counted
                 )
-                desired = (
-                    min(paid, version.threshold * MAX_CARDS_PER_MOVEMENT)
-                    if promo.earn_type == EarnType.GASTO
-                    else int(paid > 0)
-                )
+                paid = counted(version)
+                desired = paid if promo.earn_type == EarnType.GASTO else int(paid > 0)
             annotated = {c: n for (p, c), n in current.items() if p == promo.id}
             if job.customer_id is not None:
                 annotated.setdefault(job.customer_id, 0)
@@ -485,32 +520,44 @@ class LoyaltyLedger(ServiceBase):
                         day=day,
                         source=LoyaltyEntrySource.TRABAJO,
                         job_id=job.id,
+                        version=version,
                     )
 
     async def _version_for(
-        self, promo: LoyaltyPromo, customer_id: uuid.UUID, job_id: uuid.UUID, day: date
+        self,
+        promo_id: uuid.UUID,
+        customer_id: uuid.UUID,
+        job_id: uuid.UUID,
+        day: date,
+        *,
+        counts: Callable[[LoyaltyPromoVersion], int] | None = None,
     ) -> LoyaltyPromoVersion:
-        """La regla con la que se mide el trabajo: la de la tarjeta donde ya está, o la de la
-        tarjeta abierta, o la vigente."""
+        """La regla con la que se mide el trabajo: la de la tarjeta donde ya está; la de una
+        `revisar` que le toca reponer; la de la tarjeta abierta; o la vigente."""
         version_id = await self._session.scalar(
             select(LoyaltyCard.version_id)
             .join(LoyaltyEntry, LoyaltyEntry.card_id == LoyaltyCard.id)
             .where(
                 LoyaltyEntry.tenant_id == self._tenant_id,
                 LoyaltyEntry.job_id == job_id,
-                LoyaltyCard.promo_id == promo.id,
+                LoyaltyCard.promo_id == promo_id,
                 LoyaltyCard.customer_id == customer_id,
             )
             .order_by(LoyaltyCard.opened_on, LoyaltyCard.created_at)
             .limit(1)
         )
+        if version_id is None and counts is not None:
+            for card in await self._cards(customer_id, promo_id):
+                if card.needs_review and counts(await self._version(card.version_id)):
+                    version_id = card.version_id
+                    break
         if version_id is None:
-            for card in reversed(await self._cards(customer_id, promo.id)):
+            for card in reversed(await self._cards(customer_id, promo_id)):
                 if card.completed_at is None and not is_expired(card.expires_on, today=day):
                     version_id = card.version_id
                     break
         if version_id is None:
-            return await self._latest_version(promo.id)
+            return await self._latest_version(promo_id)
         return await self._version(version_id)
 
 

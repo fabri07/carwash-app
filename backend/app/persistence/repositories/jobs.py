@@ -18,6 +18,17 @@ from app.persistence.repositories.base import BaseRepository, Page, one_or_none
 class JobRepository(BaseRepository[Job]):
     model = Job
 
+    async def get_for_update(self, id: uuid.UUID, tenant_id: uuid.UUID) -> Job | None:
+        """`FOR NO KEY UPDATE`: entre transiciones se excluyen igual, pero no choca con la FK de
+        un sello que se anota desde «Recalcular» (con `FOR UPDATE` se trababan)."""
+        result = await self._session.execute(
+            select(Job)
+            .where(Job.id == id, *self._scope(tenant_id, include_voided=False))
+            .with_for_update(key_share=True)
+            .execution_options(populate_existing=True)
+        )
+        return result.scalar_one_or_none()
+
     async def find_by_booking(self, booking_id: uuid.UUID, tenant_id: uuid.UUID) -> Job | None:
         """El job vivo del turno (a lo sumo uno: único vivo parcial, R-O-010)."""
         return await one_or_none(

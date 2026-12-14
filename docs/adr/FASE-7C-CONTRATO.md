@@ -76,8 +76,9 @@ con la suma de sus movimientos y agrega la diferencia. Es idempotente y **nunca 
   cuántas antes de confirmar.
 
 - Al volver a sumar, primero se reponen las tarjetas premiadas marcadas `revisar`: corregir un cobro no
-  fabrica un premio. Una tarjeta vencida no fija la regla con la que se mide un trabajo.
-- Un movimiento (un cobro o un ajuste a mano) llena como mucho 20 tarjetas; lo que excede no cuenta.
+  fabrica un premio. Solo repone un trabajo medido con el mismo alcance que la tarjeta; uno de otro
+  alcance va a la tarjeta nueva. Una tarjeta vencida no fija la regla con la que se mide un trabajo.
+- Un trabajo (o un ajuste a mano) llena como mucho 20 tarjetas por promo; lo que excede no cuenta.
   Quitar o liberar un canje vuelve a revisar su tarjeta.
 - Un premio de tarjeta que **el dueño anula a mano** consume la tarjeta: no vuelve a salir aunque se
   corrijan sus cobros. El que anula el sistema al reabrir una tarjeta **revive con el mismo código**
@@ -188,7 +189,7 @@ sumaron» es `/loyalty/summary/jobs`.
 | Premios disponibles | Disponibles y no vencidos, hoy. |
 | Canjeados / vencidos | Con canje o vencimiento dentro del período. |
 | Costo de premios | Σ `reward_discount_cents` de los trabajos con canje en el período. |
-| Plata de trabajos que sumaron | Σ `pagado_que_cuenta` de los trabajos con sello en el período, cada trabajo una vez. Con varias promos, la unión de sus alcances. |
+| Plata de trabajos que sumaron | Σ `pagado_que_cuenta` de los trabajos con sello en el período, cada trabajo una vez. Cada promo mide con la regla con la que sumó; entre promos, la unión de alcances. |
 | Vuelven | De los clientes con visita en el período, cuántos tienen 2 o más. El total es la lista `VISITARON`. |
 
 Cada número abre la lista que lo forma, y la lista tiene que dar el mismo número.

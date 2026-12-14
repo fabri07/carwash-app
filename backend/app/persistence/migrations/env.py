@@ -25,7 +25,8 @@ config.set_main_option(
 )
 
 if config.config_file_name is not None:
-    fileConfig(config.config_file_name)
+    # Sin esto, migrar dentro del proceso (los tests) apaga los loggers de la app.
+    fileConfig(config.config_file_name, disable_existing_loggers=False)
 
 target_metadata = Base.metadata
 

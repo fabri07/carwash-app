@@ -1379,6 +1379,14 @@ class JobService(ServiceBase):
                 raise OwnerRequiredError("only the owner changes the customer of a job")
             metadata["reason"] = require_reason(reason)
             metadata["previous_customer_id"] = str(job.customer_id)
+            # Los dos candados juntos y en orden: dos reasignaciones cruzadas no se traban.
+            await lock_reward_customers(
+                self._session,
+                self._tenant_id,
+                self._actor_user_id,
+                job.customer_id,
+                customer_id,
+            )
             reward = await self._job_reward(job)
             if reward is not None and not reward.transferable:
                 raise GuardFailedError("remove the reward before changing the customer")

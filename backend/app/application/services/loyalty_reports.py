@@ -7,7 +7,7 @@ no pueden divergir. Los días son del negocio (M8).
 import uuid
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
-from typing import Literal
+from typing import Literal, cast
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import func, select
@@ -251,12 +251,7 @@ class LoyaltyReportService(LoyaltyLedger):
         self, promo_id: uuid.UUID | None, bounds: tuple[datetime, datetime]
     ) -> list[StampedJob]:
         query = (
-            select(
-                LoyaltyEntry.job_id,
-                LoyaltyCard.promo_id,
-                LoyaltyCard.version_id,
-                func.sum(LoyaltyEntry.delta),
-            )
+            select(LoyaltyEntry.job_id, LoyaltyCard.promo_id)
             .join(LoyaltyCard, LoyaltyCard.id == LoyaltyEntry.card_id)
             .join(LoyaltyPromo, LoyaltyPromo.id == LoyaltyCard.promo_id)
             .where(
@@ -264,27 +259,23 @@ class LoyaltyReportService(LoyaltyLedger):
                 LoyaltyEntry.job_id.is_not(None),
                 LoyaltyPromo.voided_at.is_(None),
             )
-            .group_by(LoyaltyEntry.job_id, LoyaltyCard.promo_id, LoyaltyCard.version_id)
+            # El neto es por (trabajo, promo): un traspaso reparte los sellos entre versiones.
+            .group_by(LoyaltyEntry.job_id, LoyaltyCard.promo_id)
+            .having(func.sum(LoyaltyEntry.delta) > 0)
         )
         if promo_id is not None:
             query = query.where(LoyaltyCard.promo_id == promo_id)
-        rows = (await self._session.execute(query)).all()
-        # El neto es por (trabajo, promo): un traspaso reparte los sellos entre versiones.
-        net: dict[tuple[uuid.UUID, uuid.UUID], int] = {}
-        for job_id, promo, _, total in rows:
-            net[job_id, promo] = net.get((job_id, promo), 0) + int(total or 0)
-        versions: dict[uuid.UUID, set[uuid.UUID]] = {}
-        for job_id, promo, version_id, total in rows:
-            if net[job_id, promo] > 0 and int(total or 0) > 0:
-                versions.setdefault(job_id, set()).add(version_id)
-        if not versions:
+        stamped: dict[uuid.UUID, list[uuid.UUID]] = {}
+        for job_id, promo in (await self._session.execute(query)).all():
+            stamped.setdefault(job_id, []).append(promo)
+        if not stamped:
             return []
         jobs = await self._session.execute(
             select(Job, Customer.name)
             .outerjoin(Customer, Customer.id == Job.customer_id)
             .where(
                 Job.tenant_id == self._tenant_id,
-                Job.id.in_(versions),
+                Job.id.in_(stamped),
                 Job.voided_at.is_(None),
                 Job.arrived_at >= bounds[0],
                 Job.arrived_at < bounds[1],
@@ -294,8 +285,14 @@ class LoyaltyReportService(LoyaltyLedger):
         out = []
         for job, name in jobs.all():
             total, _, items, freed = await self._job_facts(job)
-            scopes = [(await self._version(v)).service_ids for v in versions[job.id]]
-            # La unión: lo que cuenta para alguna promo, una sola vez. Vacío = todos.
+            # Cada promo mide con su regla (la misma que al sumar) y entre promos se unen los
+            # alcances: lo que cuenta para alguna, una sola vez. Vacío = todos.
+            day = await self.local_day(job.arrived_at)
+            customer = cast(uuid.UUID, job.customer_id)  # con sellos siempre hay cliente
+            scopes = [
+                (await self._version_for(promo, customer, job.id, day)).service_ids
+                for promo in stamped[job.id]
+            ]
             scope = frozenset(uuid.UUID(s) for ids in scopes for s in ids) if all(scopes) else None
             amount = qualifying_paid(total, items, scope=scope or frozenset(), freed=freed)
             out.append(StampedJob(job.id, name, as_aware(job.arrived_at), amount))
