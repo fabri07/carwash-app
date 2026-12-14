@@ -38,7 +38,7 @@ pytestmark = [pytest.mark.postgres, pytest.mark.asyncio(loop_scope="session")]
 TABLAS_TENANT: dict[str, Table] = {
     t.name: t for t in Base.metadata.sorted_tables if "tenant_id" in t.c
 }
-APPEND_ONLY = {"job_events"}
+APPEND_ONLY = {"job_events", "loyalty_entries"}
 ESCRIBIBLES = sorted(set(TABLAS_TENANT) - APPEND_ONLY)
 
 #: Únicos que a propósito NO llevan `tenant_id`. Cada entrada, con su motivo.

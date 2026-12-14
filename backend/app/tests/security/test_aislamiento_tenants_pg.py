@@ -45,7 +45,7 @@ pytestmark = [pytest.mark.postgres, pytest.mark.asyncio(loop_scope="session")]
 
 TABLAS_TENANT = sorted(t.name for t in Base.metadata.tables.values() if "tenant_id" in t.c)
 #: Append-only (FASE-3-CONTRATO X8): el runtime solo tiene SELECT e INSERT.
-APPEND_ONLY = {"job_events"}
+APPEND_ONLY = {"job_events", "loyalty_entries"}
 PASSWORD = "correct-horse-battery"
 PERFILES = "/v1/permission-profiles"
 

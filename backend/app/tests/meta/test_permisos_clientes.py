@@ -23,6 +23,9 @@ ESPERADO = {
     ("DELETE", "/v1/customers/{id}/vehicles/{vehicle_id}"): P.CLIENTES_EDITAR,
     ("PATCH", "/v1/vehicles/{id}"): P.CLIENTES_EDITAR,
     ("GET", "/v1/customers/export.csv"): P.REPORTES_VER,
+    # F7C (FASE-7C-CONTRATO §4): ver la fidelidad del cliente. Ajustar y recalcular son del dueño
+    # y están en `test_permisos_fidelidad.py`.
+    ("GET", "/v1/customers/{id}/loyalty"): P.CLIENTES_VER,
 }
 
 
@@ -49,4 +52,8 @@ def test_clientes_y_vehiculos_tienen_la_autorizacion_del_contrato():
         or (isinstance(r, APIRoute) and r.path == "/v1/vehicles/{id}")
         for m in r.methods
     }
-    assert todas <= set(ESPERADO)
+    solo_dueno = {
+        ("POST", "/v1/customers/{id}/loyalty/adjust"),
+        ("POST", "/v1/customers/{id}/loyalty/recalculate"),
+    }
+    assert todas - solo_dueno <= set(ESPERADO)

@@ -9,6 +9,7 @@ Sentry.init({
   sendDefaultPii: false,
   tracesSampleRate: 0.1,
   beforeSend: scrubSentryEvent,
+  beforeSendTransaction: scrubSentryEvent,
 });
 
 export const onRouterTransitionStart = Sentry.captureRouterTransitionStart;

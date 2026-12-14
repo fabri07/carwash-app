@@ -1,4 +1,4 @@
-import type { ErrorEvent, EventHint } from "@sentry/nextjs";
+import type { Event, EventHint } from "@sentry/nextjs";
 
 /**
  * `sendDefaultPii: false` evita que el SDK agregue PII automáticamente, pero no
@@ -21,17 +21,26 @@ export const SENSITIVE_KEY_RE =
 /** Patente argentina: Mercosur `AA123BB` y formato viejo `AAA123`. */
 export const PATENTE_VALUE_RE = /\b(?:[A-Z]{2}\s?-?\d{3}\s?-?[A-Z]{2}|[A-Z]{3}\s?-?\d{3})\b/i;
 export const DNI_VALUE_RE = /\b\d{1,2}\.?\d{3}\.?\d{3}\b/;
+/** Fidelidad (F7C): claves que van enteras, y el código de premio (un vale es al portador). */
+const SENSITIVE_EXACT_KEYS = new Set(["code", "reason", "name", "text", "reward_text"]);
+const SENSITIVE_QUERY_RE = /(?:^|[?&])(?:code|reason|name|text)=/i;
+const REWARD_CODE_RE = /\bP-[23456789A-HJKMNP-Z]{6}\b/;
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function hasSensitiveValue(value: string): boolean {
-  return PATENTE_VALUE_RE.test(value) || DNI_VALUE_RE.test(value);
+  return (
+    PATENTE_VALUE_RE.test(value) ||
+    DNI_VALUE_RE.test(value) ||
+    REWARD_CODE_RE.test(value) ||
+    SENSITIVE_QUERY_RE.test(value)
+  );
 }
 
 export function redactValue(key: string, value: unknown): unknown {
-  if (SENSITIVE_KEY_RE.test(key)) return REDACTED;
+  if (SENSITIVE_KEY_RE.test(key) || SENSITIVE_EXACT_KEYS.has(key.toLowerCase())) return REDACTED;
   if (typeof value === "string" && hasSensitiveValue(value)) return REDACTED;
   return value;
 }
@@ -56,9 +65,9 @@ interface AxiosLikeError {
  * `beforeSend` compartido. Redacta, en orden:
  * 1. Headers, query string y body del `request` del evento.
  * 2. `config.headers`/`config.data` de un `AxiosError` capturado.
- * 3. `extra` y `breadcrumbs[*].data`.
+ * 3. `extra`, `breadcrumbs[*].data` y `spans[*]` (las trazas pasan por `beforeSendTransaction`).
  */
-export function scrubSentryEvent(event: ErrorEvent, hint: EventHint): ErrorEvent | null {
+export function scrubSentryEvent<T extends Event>(event: T, hint: EventHint): T | null {
   if (event.request) {
     if (isPlainObject(event.request.headers)) {
       event.request.headers = scrubMapping(event.request.headers) as typeof event.request.headers;
@@ -102,6 +111,15 @@ export function scrubSentryEvent(event: ErrorEvent, hint: EventHint): ErrorEvent
     }
     if (typeof crumb.message === "string" && hasSensitiveValue(crumb.message)) {
       crumb.message = REDACTED;
+    }
+  }
+
+  for (const span of event.spans ?? []) {
+    if (isPlainObject(span.data)) {
+      span.data = scrubMapping(span.data) as typeof span.data;
+    }
+    if (typeof span.description === "string" && hasSensitiveValue(span.description)) {
+      span.description = REDACTED;
     }
   }
 

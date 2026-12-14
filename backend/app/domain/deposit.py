@@ -96,14 +96,22 @@ def deposit_required(price_cents: int | None, deposit_bps: int) -> int:
     return apply_bps(price_cents, deposit_bps)
 
 
-def total_agreed(base_cents: int, surcharge_cents: int, discount_cents: int) -> int:
-    """Total pactado del job: base + recargo − descuento, estrictamente positivo (R-O-003)."""
+def total_agreed(
+    base_cents: int, surcharge_cents: int, discount_cents: int, reward_cents: int = 0
+) -> int:
+    """Total pactado del job: base + recargo − descuento − premio (R-O-003).
+
+    Estrictamente positivo, salvo que haya un premio: un servicio regalado vale 0
+    (FASE-7C-CONTRATO §3).
+    """
     if base_cents <= 0:
         raise InvalidAmountError(f"base price must be > 0: {base_cents}")
     if surcharge_cents < 0 or discount_cents < 0:
         raise InvalidAmountError("surcharge and discount must be >= 0")
-    total = base_cents + surcharge_cents - discount_cents
-    if total <= 0:
+    if reward_cents < 0:
+        raise InvalidAmountError("reward discount must be >= 0")
+    total = base_cents + surcharge_cents - discount_cents - reward_cents
+    if total < 0 or (total == 0 and reward_cents == 0):
         raise InvalidAmountError(f"agreed total must be > 0: {total}")
     return total
 
@@ -150,7 +158,10 @@ def net_paid(payments: Iterable[tuple[PaymentKind, int, bool]]) -> int:
 
 
 def balance_due(total_agreed_cents: int, payments: Iterable[tuple[PaymentKind, int, bool]]) -> int:
-    """Saldo derivado: total pactado − lo pagado neto. Negativo = saldo a favor del cliente."""
-    if total_agreed_cents <= 0:
-        raise InvalidAmountError(f"agreed total must be > 0: {total_agreed_cents}")
+    """Saldo derivado: total pactado − lo pagado neto. Negativo = saldo a favor del cliente.
+
+    El total puede ser 0 (un premio): que solo pase con premio lo cuida `total_agreed`.
+    """
+    if total_agreed_cents < 0:
+        raise InvalidAmountError(f"agreed total must be >= 0: {total_agreed_cents}")
     return total_agreed_cents - net_paid(payments)

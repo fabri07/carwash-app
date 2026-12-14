@@ -7,7 +7,10 @@ from app.config.settings import get_settings
 settings = get_settings()
 
 if settings.is_sqlite:
-    engine: AsyncEngine = create_async_engine(settings.async_database_url, echo=settings.DEBUG)
+    # `hide_parameters`: un error de base no escribe nombres, patentes ni códigos en los logs.
+    engine: AsyncEngine = create_async_engine(
+        settings.async_database_url, echo=settings.DEBUG, hide_parameters=True
+    )
 else:  # pragma: no cover  # el engine de Postgres se ejercita en los tests `postgres` y en deploy
     engine = create_async_engine(
         settings.async_database_url,
@@ -16,4 +19,5 @@ else:  # pragma: no cover  # el engine de Postgres se ejercita en los tests `pos
         pool_pre_ping=True,  # detecta conexiones muertas
         pool_recycle=3600,  # recicla conexiones cada hora
         echo=settings.DEBUG,
+        hide_parameters=True,
     )

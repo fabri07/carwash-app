@@ -95,7 +95,14 @@ class Job(TenantScopedModel):
         check("discount_cents >= 0", "descuento_no_negativo"),
         check("discount_cents = 0 OR discount_reason IS NOT NULL", "descuento_con_motivo"),
         # R-O-003. El total pactado se DERIVA; esto solo impide que sea <= 0.
-        check("base_price_cents + surcharge_cents - discount_cents > 0", "total_positivo"),
+        check("reward_discount_cents >= 0", "premio_no_negativo"),
+        # F7C §3: con premio el total puede ser 0; sin premio sigue siendo positivo.
+        check(
+            "base_price_cents + surcharge_cents - discount_cents - reward_discount_cents > 0 "
+            "OR (reward_discount_cents > 0 AND "
+            "base_price_cents + surcharge_cents - discount_cents - reward_discount_cents = 0)",
+            "total_positivo",
+        ),
         check("deposit_required_cents >= 0", "sena_no_negativa"),
     )
 
@@ -125,6 +132,10 @@ class Job(TenantScopedModel):
         BigInteger, nullable=False, default=0, server_default="0"
     )
     discount_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    #: F7C: lo que descuenta un premio canjeado. Aparte del descuento manual.
+    reward_discount_cents: Mapped[int] = mapped_column(
+        BigInteger, nullable=False, default=0, server_default="0"
+    )
     #: Snapshot del turno.
     deposit_required_cents: Mapped[int] = mapped_column(
         BigInteger, nullable=False, default=0, server_default="0"

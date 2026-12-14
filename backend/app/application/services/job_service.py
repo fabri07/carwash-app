@@ -32,11 +32,13 @@ a propósito, pero tampoco lo deshace.
 """
 
 import uuid
-from collections.abc import Sequence
+from collections.abc import Awaitable, Callable, Coroutine, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any, NamedTuple
 
+import sentry_sdk
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.application.services._base import (
@@ -52,7 +54,14 @@ from app.application.services._payments import PaymentInput, create_payment, voi
 from app.application.services.errors import (
     IdempotencyKeyReusedError,
     NotFoundError,
+    OwnerRequiredError,
     QuoteAlreadyUsedError,
+)
+from app.application.services.loyalty_sync import (
+    LoyaltyLedger,
+    lock_reward_customers,
+    release_reward_card,
+    sync_job,
 )
 from app.domain.booking_state import BookingAction, next_booking_status
 from app.domain.delay import arrival_delay_min
@@ -66,6 +75,7 @@ from app.domain.enums import (
     PaymentKind,
     PricingMode,
     QuoteStatus,
+    RewardStatus,
 )
 from app.domain.exceptions import GuardFailedError, InvalidAmountError
 from app.domain.job_state import (
@@ -74,7 +84,9 @@ from app.domain.job_state import (
     require_reason,
     retention_is_active,
 )
+from app.domain.loyalty import Item, is_expired, reward_discount
 from app.domain.void import VoidReason
+from app.observability.logger import get_logger
 from app.persistence.db._savepoint import (
     SavepointConflictError,
     guarded_savepoint,
@@ -89,6 +101,7 @@ from app.persistence.models.job import (
     JobInspection,
     JobItem,
 )
+from app.persistence.models.loyalty import Reward
 from app.persistence.models.money import Payment
 from app.persistence.repositories.agenda import BookingItemRepository, BookingRepository
 from app.persistence.repositories.catalog import (
@@ -123,6 +136,18 @@ _E = JobEventType
 
 #: Estados cerrados: una devolución no puede dejarlos con saldo > 0 (A11).
 _SETTLED_STATUSES = frozenset({_J.COBRADO, _J.RETIRADO})
+#: Eventos que cambian lo que un trabajo aporta a las promos (FASE-7C §1.2).
+_LOYALTY_EVENTS = frozenset(
+    {
+        _E.JOB_SETTLED,
+        _E.PAYMENT_RECORDED,
+        _E.PAYMENT_VOIDED,
+        _E.JOB_PICKED_UP,
+        _E.CUSTOMER_ASSIGNED,
+        _E.REWARD_REMOVED,
+    }
+)
+logger = get_logger(__name__)
 #: Un cliente con un job en estos estados ya tuvo un servicio: puede retirar con deuda (C2).
 _PREVIOUS_SERVICE_STATUSES = frozenset({_J.COBRADO, _J.RETIRADO})
 #: La propina se deja con el trabajo terminado (F7, D7-1).
@@ -139,6 +164,19 @@ def pickup_key(key: str) -> str:
 
 def retained_key(key: str) -> str:
     return f"{key}:retained"
+
+
+def reward_key(key: str) -> str:
+    return f"{key}:reward"
+
+
+def _total_of(job: Job) -> int:
+    return total_agreed(
+        job.base_price_cents,
+        job.surcharge_cents,
+        job.discount_cents,
+        job.reward_discount_cents,
+    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -195,7 +233,7 @@ class JobService(ServiceBase):
         return await self._balance(await self._require(self._jobs, job_id))
 
     async def _balance(self, job: Job) -> int:
-        total = total_agreed(job.base_price_cents, job.surcharge_cents, job.discount_cents)
+        total = _total_of(job)
         return balance_due(total, await self._lines(job))
 
     async def _lines(self, job: Job) -> list[tuple[PaymentKind, int, bool]]:
@@ -258,7 +296,25 @@ class JobService(ServiceBase):
                 self._session.add(event)
         except SavepointConflictError as exc:
             raise IdempotencyKeyReusedError(key) from exc
+        if event_type in _LOYALTY_EVENTS:
+            await self._sync_loyalty(job)
         return event
+
+    async def _sync_loyalty(self, job: Job) -> None:
+        """FASE-7C §1.2: en un SAVEPOINT propio. Si falla, el cobro se guarda igual y el dueño
+        lo corrige con «Recalcular»."""
+        await self._safely(
+            job.id, sync_job(self._session, self._tenant_id, self._actor_user_id, job)
+        )
+
+    async def _safely(self, job_id: uuid.UUID, work: Coroutine[Any, Any, None]) -> None:
+        await self._session.flush()
+        try:
+            async with self._session.begin_nested():
+                await work
+        except Exception as exc:  # el cobro no depende de los sellos
+            logger.error("loyalty.sync_failed", job_id=str(job_id), error=type(exc).__name__)
+            sentry_sdk.capture_exception(exc)
 
     async def _settle_if_paid(self, job: Job, key: str, occurred_at: datetime) -> None:
         """`JOB_SETTLED` encadenado: `FINALIZADO` con saldo derivado == 0 pasa a `COBRADO`."""
@@ -678,7 +734,7 @@ class JobService(ServiceBase):
             job.customer_id, _PREVIOUS_SERVICE_STATUSES, self._tenant_id, excluding=job.id
         )
         for other in others:
-            if await self._balance(other) <= 0:
+            if _total_of(other) > 0 and await self._balance(other) <= 0:
                 return True
         return False
 
@@ -782,6 +838,11 @@ class JobService(ServiceBase):
         metadata: dict[str, Any] = {"delay_min": delay, "tolerance_min": tolerance_min}
         if reason is not None and reason.strip():
             metadata["reason"] = reason.strip()
+        reward = await self._job_reward(job)
+        if reward is not None:  # el premio vuelve antes de que el trabajo quede cancelado
+            await self._release_reward(
+                job, reward, key=reward_key(key), occurred_at=occurred_at, reason=None
+            )
         await self._record(
             job, _E.JOB_CANCELLED_DELAY, key=key, occurred_at=occurred_at, metadata=metadata
         )
@@ -943,7 +1004,7 @@ class JobService(ServiceBase):
         *,
         idempotency_key: str,
         occurred_at: datetime,
-        payment_method_id: uuid.UUID,
+        payment_method_id: uuid.UUID | None = None,
         amount_cents: int | None = None,
         reference: str | None = None,
         tip_amount_cents: int | None = None,
@@ -976,6 +1037,8 @@ class JobService(ServiceBase):
         if balance < 0:
             raise GuardFailedError("a job with a credit balance is refunded before pick-up")
         if balance > 0:
+            if payment_method_id is None:
+                raise GuardFailedError("a payment method is needed to collect the balance")
             await self.record_payment(
                 job.id,
                 PaymentInput(
@@ -1005,7 +1068,7 @@ class JobService(ServiceBase):
         if amount_cents <= 0:
             return
         lines = await self._lines(job)
-        total = total_agreed(job.base_price_cents, job.surcharge_cents, job.discount_cents)
+        total = _total_of(job)
         paid = net_paid(lines)
         due = total - paid
         if kind == PaymentKind.SALDO:
@@ -1107,7 +1170,9 @@ class JobService(ServiceBase):
         cleaned = require_reason(reason)
         if surcharge_cents < 0 or discount_cents < 0:
             raise InvalidAmountError("surcharge and discount must be >= 0")
-        total_agreed(job.base_price_cents, surcharge_cents, discount_cents)
+        total_agreed(
+            job.base_price_cents, surcharge_cents, discount_cents, job.reward_discount_cents
+        )
         await self._record(
             job,
             _E.PRICE_ADJUSTED,
@@ -1127,6 +1192,212 @@ class JobService(ServiceBase):
             },
         )
         await self._settle_if_paid(job, key, occurred_at)
+        await self._session.flush()
+        return job
+
+    # ── Premios y cliente (F7C) ───────────────────────────────────────────────
+
+    async def _lock_reward_owners(self, job: Job, *where: Any) -> None:
+        """El candado del cliente va **antes** que la fila del premio, como en la
+        sincronización: al revés, canjear y anular un cobro a la vez se traban."""
+        owner = await self._session.scalar(
+            select(Reward.customer_id).where(Reward.tenant_id == self._tenant_id, *where)
+        )
+        await lock_reward_customers(
+            self._session, self._tenant_id, self._actor_user_id, job.customer_id, owner
+        )
+
+    async def _job_reward(self, job: Job) -> Reward | None:
+        await self._lock_reward_owners(
+            job, Reward.job_id == job.id, Reward.status == RewardStatus.CANJEADO
+        )
+        row: Reward | None = await self._session.scalar(
+            select(Reward)
+            .where(
+                Reward.tenant_id == self._tenant_id,
+                Reward.job_id == job.id,
+                Reward.voided_at.is_(None),
+                Reward.status == RewardStatus.CANJEADO,
+            )
+            .with_for_update()
+        )
+        return row
+
+    async def apply_reward(
+        self,
+        job_id: uuid.UUID,
+        *,
+        idempotency_key: str,
+        occurred_at: datetime,
+        code: str | None = None,
+        reward_id: uuid.UUID | None = None,
+    ) -> Job:
+        """`REWARD_APPLIED` (FASE-7C §1.4): un premio por trabajo, antes de cobrar."""
+        await self._enter()
+        key = require_key(idempotency_key)
+        require_instant(occurred_at)
+        if (code is None) == (reward_id is None):
+            raise GuardFailedError("a reward is chosen by code or by id")
+        job = await self._lock_job(job_id)
+        if await self._replay(key, job.id, _E.REWARD_APPLIED) is not None:
+            return job
+        apply_event(job.status, _E.REWARD_APPLIED)
+        chosen = Reward.id == reward_id if code is None else Reward.code == code.strip().upper()
+        await self._lock_reward_owners(job, Reward.voided_at.is_(None), chosen)
+        reward = await self._session.scalar(
+            select(Reward)
+            .where(Reward.tenant_id == self._tenant_id, Reward.voided_at.is_(None), chosen)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+        if reward is None:
+            raise NotFoundError("rewards", reward_id or self._tenant_id)
+        if reward.status != RewardStatus.DISPONIBLE:
+            raise GuardFailedError(f"the reward is {reward.status}, not DISPONIBLE")
+        today = await LoyaltyLedger(self._session, self._tenant_id, self._actor_user_id).local_day()
+        if is_expired(reward.expires_on, today=today):
+            raise GuardFailedError("the reward has expired")
+        if not reward.transferable and (
+            job.customer_id is None or reward.customer_id != job.customer_id
+        ):
+            raise GuardFailedError("the reward belongs to another customer")
+        if await self._job_reward(job) is not None:
+            raise GuardFailedError("the job already has a reward")
+        ceiling = _total_of(job)
+        items = await JobItemRepository(self._session).list_for_job(job.id, self._tenant_id)
+        discount = reward_discount(
+            reward.kind,
+            [Item(i.service_id, i.price_cents) for i in items],
+            value=reward.reward_value,
+            service_id=reward.reward_service_id,
+            scope=frozenset(uuid.UUID(s) for s in reward.service_ids),
+            ceiling_cents=ceiling,
+        )
+        if net_paid(await self._lines(job)) > ceiling - discount:
+            raise GuardFailedError(
+                "what is already paid exceeds the total with the reward: refund it first"
+            )
+        reward.status = RewardStatus.CANJEADO
+        reward.job_id = job.id
+        reward.redeemed_at = occurred_at
+        await self._record(
+            job,
+            _E.REWARD_APPLIED,
+            key=key,
+            occurred_at=occurred_at,
+            metadata={"reward_id": str(reward.id), "amount_cents": discount},
+            changes={"reward_discount_cents": discount},
+        )
+        await self._settle_if_paid(job, key, occurred_at)
+        await self._session.flush()
+        return job
+
+    async def _release_reward(
+        self, job: Job, reward: Reward, *, key: str, occurred_at: datetime, reason: str | None
+    ) -> None:
+        reward.status = RewardStatus.DISPONIBLE
+        reward.job_id = None
+        reward.redeemed_at = None
+        metadata: dict[str, Any] = {
+            "reward_id": str(reward.id),
+            "amount_cents": job.reward_discount_cents,
+        }
+        if reason:
+            metadata["reason"] = reason
+        await self._record(
+            job,
+            _E.REWARD_REMOVED,
+            key=key,
+            occurred_at=occurred_at,
+            metadata=metadata,
+            changes={"reward_discount_cents": 0},
+        )
+        await self._safely(
+            job.id,
+            release_reward_card(self._session, self._tenant_id, self._actor_user_id, reward),
+        )
+
+    async def remove_reward(
+        self,
+        job_id: uuid.UUID,
+        *,
+        idempotency_key: str,
+        occurred_at: datetime,
+        is_owner: bool,
+        reason: str | None = None,
+    ) -> Job:
+        """`REWARD_REMOVED`: el premio vuelve a estar disponible. Con el trabajo ya cobrado, solo
+        el dueño y con motivo; queda la deuda (C3)."""
+        await self._enter()
+        key = require_key(idempotency_key)
+        require_instant(occurred_at)
+        job = await self._lock_job(job_id)
+        if await self._replay(key, job.id, _E.REWARD_REMOVED) is not None:
+            return job
+        apply_event(job.status, _E.REWARD_REMOVED)
+        reward = await self._job_reward(job)
+        if reward is None:
+            raise GuardFailedError("the job has no reward")
+        cleaned = (reason or "").strip() or None
+        if job.status in _SETTLED_STATUSES:
+            if not is_owner:
+                raise OwnerRequiredError("only the owner removes a reward from a settled job")
+            cleaned = require_reason(cleaned)
+        await self._release_reward(job, reward, key=key, occurred_at=occurred_at, reason=cleaned)
+        await self._settle_if_paid(job, key, occurred_at)
+        await self._session.flush()
+        return job
+
+    async def assign_customer(
+        self,
+        job_id: uuid.UUID,
+        customer_id: uuid.UUID | Callable[[], Awaitable[uuid.UUID]],
+        *,
+        idempotency_key: str,
+        occurred_at: datetime,
+        is_owner: bool,
+        reason: str | None = None,
+    ) -> Job:
+        """`CUSTOMER_ASSIGNED`: poner el cliente de un trabajo que no lo tenía. Cambiarlo es
+        del dueño y con motivo."""
+        await self._enter()
+        key = require_key(idempotency_key)
+        require_instant(occurred_at)
+        job = await self._lock_job(job_id)
+        if await self._replay(key, job.id, _E.CUSTOMER_ASSIGNED) is not None:
+            return job
+        apply_event(job.status, _E.CUSTOMER_ASSIGNED)
+        if callable(customer_id):
+            # Después del replay: un reenvío no crea otro cliente.
+            customer_id = await customer_id()
+        await self._require(CustomerRepository(self._session), customer_id)
+        if job.customer_id == customer_id:
+            return job
+        metadata: dict[str, Any] = {"customer_id": str(customer_id)}
+        if job.customer_id is not None:
+            if not is_owner:
+                raise OwnerRequiredError("only the owner changes the customer of a job")
+            metadata["reason"] = require_reason(reason)
+            metadata["previous_customer_id"] = str(job.customer_id)
+            # Los dos candados juntos y en orden: dos reasignaciones cruzadas no se traban.
+            await lock_reward_customers(
+                self._session,
+                self._tenant_id,
+                self._actor_user_id,
+                job.customer_id,
+                customer_id,
+            )
+            reward = await self._job_reward(job)
+            if reward is not None and not reward.transferable:
+                raise GuardFailedError("remove the reward before changing the customer")
+        await self._record(
+            job,
+            _E.CUSTOMER_ASSIGNED,
+            key=key,
+            occurred_at=occurred_at,
+            metadata=metadata,
+            changes={"customer_id": customer_id},
+        )
         await self._session.flush()
         return job
 

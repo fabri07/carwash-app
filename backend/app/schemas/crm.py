@@ -124,7 +124,9 @@ class HistoryLineResponse(CamelModel):
             date=j.finished_at or j.arrived_at,
             services=line.services,
             vehicle_plate=line.plate,
-            total_cents=j.base_price_cents + j.surcharge_cents - j.discount_cents,
+            total_cents=(
+                j.base_price_cents + j.surcharge_cents - j.discount_cents - j.reward_discount_cents
+            ),
             paid_cents=line.row.paid_cents,
             balance_cents=line.row.balance_cents,
         )

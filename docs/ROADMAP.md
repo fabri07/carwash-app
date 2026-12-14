@@ -512,14 +512,19 @@ con tu cálculo a mano.
 sellos (44 tarjetas, 3 lavados de regalo al relevar) y es de lo primero que pregunta un cliente; un
 negocio beta que la use tendría que salir de la app para seguirla.
 
+> **Alcance ampliado el 2026-12-13** (decisión del dueño). Contrato: `docs/adr/FASE-7C-CONTRATO.md`, que
+> manda sobre el detalle de esta sección.
+
 **Fidelidad:**
-- Una **tarjeta por cliente** (por `customer_id`, nunca por teléfono: ver la trampa de identidad del
-  legacy), con **ciclos**: N lavados cobrados dan el siguiente de regalo. **Configurable por negocio**:
-  N (Sola: 4 + 1), qué servicios cuentan y **en cuántos días vence** una tarjeta.
-- El lavado de regalo es un cobro de **$0 que no suma sello**; un servicio marcado como excluido no cuenta.
-- Se deriva de los jobs cobrados (append-only, como `job_events`), no se reconstruye borrando y
-  recalculando (la trampa de `CLIENTES`). Anular un cobro descuenta su sello.
+- Sección propia con tablero: cómo responden los clientes a cada promo, sorteo y campaña.
+- **Promos configurables** por negocio (varias a la vez), por visitas o por plata gastada; premio de
+  servicio gratis, % o $ de descuento, o texto libre; vales y regalos a mano; **sorteo básico**.
+- Una tarjeta por cliente y promo (por `customer_id`, nunca por teléfono). Editar una promo no cambia las
+  tarjetas empezadas.
+- Se deriva de los jobs cobrados (movimientos append-only); no se reconstruye borrando y recalculando (la
+  trampa de `CLIENTES`). Anular un cobro descuenta su sello. El servicio regalado no suma.
 - La tarjeta se ve como imagen y se manda por WhatsApp.
+- **Mensajes a grupos** (campañas): último PR, puede correrse después del beta.
 
 **Avisos salientes por WhatsApp (Cloud API de Meta):**
 - **Un número por negocio:** cada negocio conecta su número y aprueba sus plantillas en Meta. Las

@@ -52,6 +52,10 @@ SIN_TRANSICION: dict[JobEventType, frozenset[JobStatus]] = {
     # Interpretación conservadora (ver reporte): no se ajusta el precio de un job ya
     # cobrado, retirado o cancelado.
     E.PRICE_ADJUSTED: frozenset({J.PRESENTE, J.EN_PROCESO, J.FINALIZADO}),
+    # F7C §1.4.
+    E.REWARD_APPLIED: frozenset({J.PRESENTE, J.EN_PROCESO, J.FINALIZADO}),
+    E.REWARD_REMOVED: TODOS - {J.CANCELADO_DEMORA},
+    E.CUSTOMER_ASSIGNED: TODOS - {J.CANCELADO_DEMORA},
 }
 
 ORIGENES: list[JobStatus | None] = [None, *JobStatus]

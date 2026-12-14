@@ -390,6 +390,49 @@ RECETAS: dict[str, Receta] = {
         "idempotency_key": f"retiro-{c.tag}",
         "notes": "sintético",
     },
+    # ── F7C · fidelidad ──
+    "loyalty_promos": lambda c: {"name": f"Promo {c.tag}", "earn_type": "VISITAS"},
+    "loyalty_promo_versions": lambda c: {
+        "promo_id": c["loyalty_promos"],
+        "number": 1,
+        "threshold": 4,
+        "service_ids": [str(c["services"])],
+        "reward_kind": "SERVICIO_GRATIS",
+        "reward_service_id": c["services"],
+    },
+    "loyalty_promo_periods": lambda c: {
+        "promo_id": c["loyalty_promos"],
+        "activated_at": INICIO_TURNO - timedelta(days=30),
+    },
+    "loyalty_cards": lambda c: {
+        "promo_id": c["loyalty_promos"],
+        "version_id": c["loyalty_promo_versions"],
+        "customer_id": c["customers"],
+        "opened_on": INICIO_TURNO.date(),
+        "completed_at": INICIO_TURNO,
+    },
+    "loyalty_entries": lambda c: {
+        "card_id": c["loyalty_cards"],
+        "job_id": c["jobs"],
+        "delta": 4,
+        "source": "AJUSTE",
+        "reason": "sintético",
+        "actor_user_id": c["users"],
+    },
+    "rewards": lambda c: {
+        "code": f"P-{c.TAG}",
+        "customer_id": c["customers"],
+        "origin": "TARJETA",
+        "promo_id": c["loyalty_promos"],
+        "card_id": c["loyalty_cards"],
+        "kind": "SERVICIO_GRATIS",
+        "reward_service_id": c["services"],
+        "service_ids": [],
+        "status": "CANJEADO",
+        "job_id": c["jobs"],
+        "redeemed_at": INICIO_TURNO,
+        "actor_user_id": c["users"],
+    },
 }
 
 
