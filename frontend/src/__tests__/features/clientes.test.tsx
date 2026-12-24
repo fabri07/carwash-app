@@ -35,6 +35,10 @@ jest.mock("next/navigation", () => ({
   useSearchParams: () => searchParams,
 }));
 jest.mock("@/features/clientes/service");
+// La fidelidad de la ficha se prueba en `fidelidad.test.tsx`.
+jest.mock("@/features/fidelidad/CustomerLoyaltySection", () => ({
+  CustomerLoyaltySection: () => null,
+}));
 jest.mock("@/services/config.service", () => ({
   getSettings: jest.fn().mockResolvedValue({ timezone: "America/Argentina/Cordoba" }),
   resourcesApi: { list: jest.fn() },

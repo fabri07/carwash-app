@@ -384,6 +384,23 @@ describe("Pantalla operativa: KPI de toques (FASE-6-CONTRATO)", () => {
     expect(t.count).toBe(2);
   });
 
+  it("si cambia el saldo con el cobro abierto, el importe se actualiza", async () => {
+    sv.getJob.mockResolvedValue(job({ status: "FINALIZADO", balance_due_cents: 1_500_000 }));
+    renderUi(<JobPageClient id="j1" />);
+    await userEvent.click(await screen.findByRole("button", { name: /^COBRAR \$/ }));
+    expect(screen.getByRole("button", { name: /CONFIRMAR COBRO/ })).toHaveTextContent("15.000");
+    // Se quitó un premio (acá o en otro teléfono): el saldo sube.
+    sv.getJob.mockResolvedValue(job({ status: "FINALIZADO", balance_due_cents: 2_000_000 }));
+    act(() => {
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+    });
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: /CONFIRMAR COBRO/ })).toHaveTextContent("20.000"),
+    );
+    focusManager.setFocused(undefined);
+  });
+
   it("RETIRAR es 1 toque desde COBRADO", async () => {
     sv.getJob.mockResolvedValue(job({ status: "COBRADO", balance_due_cents: 0 }));
     sv.pickUpJob.mockResolvedValue(job({ status: "RETIRADO" }));

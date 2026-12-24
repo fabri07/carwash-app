@@ -10,6 +10,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Droplets,
+  Gift,
   HandCoins,
   LayoutDashboard,
   Settings,
@@ -75,6 +76,13 @@ export const NAV_ITEMS: NavItem[] = [
   { label: "Personal", href: "/empleados", icon: UsersRound, ownerOnly: true },
   // Buscador y ficha de clientes (PR 7.4).
   { label: "Clientes", href: "/clientes", icon: UserRound, permission: "CLIENTES_VER" },
+  // Fidelidad (F7C): el tablero pide reportes; las listas, clientes. Las promos son del dueño.
+  {
+    label: "Fidelidad",
+    href: "/fidelidad",
+    icon: Gift,
+    anyPermission: ["REPORTES_VER", "CLIENTES_VER"],
+  },
   {
     label: "Catálogo",
     href: "/catalogo",
