@@ -37,6 +37,10 @@ export function PromoForm({
   const earnType = useWatch({ control: form.control, name: "earn_type" });
   const selected = useWatch({ control: form.control, name: "service_ids" });
   const services = useAllServices();
+  // Un servicio anulado sigue en la promo y el servidor lo rechaza: se muestra para sacarlo.
+  const removed = services.length
+    ? selected.filter((id) => !services.some((s) => s.id === id))
+    : [];
 
   function toggle(id: string, on: boolean) {
     form.setValue("service_ids", on ? [...selected, id] : selected.filter((s) => s !== id), {
@@ -70,6 +74,12 @@ export function PromoForm({
           <legend className="text-sm font-medium">Servicios que cuentan</legend>
           <p className="text-xs text-muted-foreground">Sin marcar ninguno, cuentan todos.</p>
           <div className="max-h-40 space-y-1 overflow-y-auto rounded-lg border p-2">
+            {removed.map((id) => (
+              <label key={id} className="flex min-h-touch items-center gap-2 text-sm">
+                <Checkbox checked onCheckedChange={() => toggle(id, false)} />
+                Servicio anulado (desmarcalo para poder guardar)
+              </label>
+            ))}
             {services.map((s) => (
               <label key={s.id} className="flex min-h-touch items-center gap-2 text-sm">
                 <Checkbox

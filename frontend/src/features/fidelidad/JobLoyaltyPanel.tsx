@@ -27,7 +27,8 @@ const CHARGED = ["COBRADO", "RETIRADO"];
 interface Run {
   busy: boolean;
   error: string | null;
-  run: (action: () => Promise<Job>) => Promise<boolean>;
+  /** `null` si salió bien; si no, el motivo. */
+  run: (action: () => Promise<Job>) => Promise<string | null>;
 }
 
 /** Acción en línea sobre el job: deja su respuesta en la caché y relee lo que cambió. */
@@ -45,10 +46,13 @@ function useJobAction(jobId: string): Run {
         queryClient.invalidateQueries({ queryKey: operacionKeys.all }),
         refreshLoyalty(),
       ]);
-      return true;
+      return null;
     } catch (e) {
-      setError(loyaltyError(e));
-      return false;
+      const message = loyaltyError(e);
+      setError(message);
+      // La pantalla puede estar vieja (cobrado desde otro teléfono): se relee el trabajo.
+      void queryClient.invalidateQueries({ queryKey: operacionKeys.job(jobId) });
+      return message;
     } finally {
       setBusy(false);
     }
@@ -69,10 +73,10 @@ function AssignCustomer({ job, blocked, action }: { job: Job; blocked: boolean; 
 
   async function send(who: { customer_id: string } | { name?: string; phone?: string }) {
     const body = { ...who, ...(changing ? { reason: reason.trim() } : {}) };
-    const ok = await action.run(() =>
+    const failed = await action.run(() =>
       assignCustomer(job.id, body, `${key}:${shortHash(JSON.stringify(body))}`),
     );
-    if (ok) {
+    if (!failed) {
       renew();
       setOpen(false);
     }
@@ -96,6 +100,9 @@ function AssignCustomer({ job, blocked, action }: { job: Job; blocked: boolean; 
         <div className="space-y-1">
           <Label htmlFor="ac-motivo">Motivo del cambio</Label>
           <Input id="ac-motivo" value={reason} onChange={(e) => setReason(e.target.value)} />
+          {!reason.trim() && (
+            <p className="text-xs text-muted-foreground">Escribí el motivo antes de elegir.</p>
+          )}
         </div>
       )}
       {can("CLIENTES_VER") && (
@@ -150,10 +157,10 @@ function Redeem({ job, blocked, action }: { job: Job; blocked: boolean; action: 
     loyalty.data?.rewards.filter((r) => r.status === "DISPONIBLE" && !r.expired) ?? [];
 
   async function redeem(choice: { code: string } | { reward_id: string }) {
-    const ok = await action.run(() =>
+    const failed = await action.run(() =>
       applyReward(job.id, choice, `${key}:${shortHash(JSON.stringify(choice))}`),
     );
-    if (ok) {
+    if (!failed) {
       renew();
       setCode("");
     }
@@ -225,9 +232,9 @@ export function JobLoyaltyPanel({ job, hasPending }: { job: Job; hasPending: boo
 
   /** Sin motivo mientras no esté pagado; después el servidor lo exige. */
   async function remove(reason: string | null) {
-    const ok = await action.run(() => removeReward(job.id, reason, key));
-    if (ok) renew();
-    return ok;
+    const failed = await action.run(() => removeReward(job.id, reason, key));
+    if (!failed) renew();
+    return failed;
   }
 
   return (
@@ -279,7 +286,8 @@ export function JobLoyaltyPanel({ job, hasPending }: { job: Job; hasPending: boo
         confirmLabel="Quitar premio"
         variant="destructive"
         onSubmit={async (reason) => {
-          if (!(await remove(reason))) throw new Error("No se pudo quitar el premio.");
+          const failed = await remove(reason);
+          if (failed) throw new Error(failed);
         }}
       />
     </section>

@@ -63,6 +63,16 @@ export function formatDay(iso: string): string {
   return iso.slice(0, 10).split("-").reverse().join("/");
 }
 
+/** Un reenvío de algo que ya se guardó (`DUPLICATE_IDEMPOTENT`) cuenta como hecho: `null`. */
+export async function once<T>(action: Promise<T>): Promise<T | null> {
+  try {
+    return await action;
+  } catch (e) {
+    if (apiErrorCode(e) === "DUPLICATE_IDEMPOTENT") return null;
+    throw e;
+  }
+}
+
 /** El backend explica las guardas en inglés: se traducen las que la persona puede resolver. */
 const GUARDS: [RegExp, string][] = [
   [/has expired/i, "El premio está vencido."],

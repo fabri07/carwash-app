@@ -1,4 +1,4 @@
-import type { components } from "@/types/api.generated";
+import type { components, operations } from "@/types/api.generated";
 
 type S = components["schemas"];
 
@@ -17,9 +17,11 @@ export type StampedJobs = S["StampedJobsResponse"];
 export type GrantReward = S["GrantRewardBody"];
 export type AssignCustomer = S["AssignCustomerBody"];
 
-export type CustomerFilter =
-  "TODOS" | "CON_TARJETA" | "A_UNO" | "VISITARON" | "VUELVEN" | "INACTIVOS" | "POR_VENCER";
-export type RewardFilter = "DISPONIBLE" | "CANJEADO" | "ANULADO" | "VENCIDO";
+type Query<K extends keyof operations> = NonNullable<operations[K]["parameters"]["query"]>;
+export type CustomerFilter = NonNullable<
+  Query<"list_loyalty_customers_v1_loyalty_customers_get">["filter"]
+>;
+export type RewardFilter = NonNullable<Query<"list_rewards_v1_loyalty_rewards_get">["status"]>;
 
 export interface Page<T> {
   items: T[];

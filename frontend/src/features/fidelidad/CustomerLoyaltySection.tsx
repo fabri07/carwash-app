@@ -14,11 +14,11 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
-import { useStableKey } from "@/features/operacion/useStableKey";
+import { shortHash, useStableKey } from "@/features/operacion/useStableKey";
 import { useIsOwner } from "@/hooks/usePermission";
 import { parseARS } from "@/lib/money";
 import { toast } from "@/stores/toastStore";
-import { formatDay, issuedLabel, loyaltyError, progressLabel, rewardState } from "./format";
+import { formatDay, issuedLabel, loyaltyError, progressLabel, rewardState, once } from "./format";
 import { useCustomerLoyalty, usePromos, useRefreshLoyalty } from "./queries";
 import { GrantReward, VoidReward } from "./RewardsTab";
 import { adjustStamps, recalculateStamps } from "./service";
@@ -56,7 +56,8 @@ function AdjustStamps({ customerId }: { customerId: string }) {
     setBusy(true);
     setError(null);
     try {
-      await adjustStamps(customerId, { promo_id: promoId, delta, reason: reason.trim() }, key);
+      const body = { promo_id: promoId, delta, reason: reason.trim() };
+      await once(adjustStamps(customerId, body, `${key}:${shortHash(JSON.stringify(body))}`));
       renew();
       await refresh();
       setOpen(false);

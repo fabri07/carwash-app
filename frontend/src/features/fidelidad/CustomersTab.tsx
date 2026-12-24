@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Pager } from "@/features/clientes/Pager";
 import { formatDay, loyaltyError, progressLabel } from "./format";
+import { useCan } from "@/hooks/usePermission";
 import { PromoFilter } from "./PromoFilter";
 import { PAGE_SIZE, useLoyaltyCustomers } from "./queries";
 import type { Range } from "./service";
@@ -34,6 +35,9 @@ export function CustomersTab({ preset }: { preset: CustomersPreset }) {
   const [promoId, setPromoId] = useState(preset.promoId);
   const [days, setDays] = useState("30");
   const [offset, setOffset] = useState(0);
+  const [range, setRange] = useState(preset.range);
+  // Sin reportes no hay pestaña Resumen: las fechas se eligen acá.
+  const hasSummary = useCan()("REPORTES_VER");
   const byRange = filter === "VISITARON" || filter === "VUELVEN";
   const byDays = filter === "INACTIVOS" || filter === "POR_VENCER";
   const query = useLoyaltyCustomers({
@@ -41,10 +45,13 @@ export function CustomersTab({ preset }: { preset: CustomersPreset }) {
     limit: PAGE_SIZE,
     offset,
     ...(promoId ? { promo_id: promoId } : {}),
-    ...(byRange ? preset.range : {}),
+    ...(byRange ? range : {}),
     ...(byDays && +days >= 1 ? { days: Math.min(+days, 3650) } : {}),
   });
   const data = query.data;
+  if (data && !query.isPlaceholderData && offset > 0 && offset >= data.total) {
+    setOffset(Math.max(0, offset - PAGE_SIZE));
+  }
 
   return (
     <div className="space-y-3">
@@ -88,11 +95,29 @@ export function CustomersTab({ preset }: { preset: CustomersPreset }) {
           </div>
         )}
       </div>
-      {byRange && (
+      {byRange && hasSummary && (
         <p className="text-xs text-muted-foreground">
-          Del {formatDay(preset.range.from)} al {formatDay(preset.range.to)} (las fechas se cambian
-          en Resumen).
+          Del {formatDay(range.from)} al {formatDay(range.to)} (las fechas se cambian en Resumen).
         </p>
+      )}
+      {byRange && !hasSummary && (
+        <div className="flex flex-wrap items-end gap-3">
+          {(["from", "to"] as const).map((edge) => (
+            <div key={edge} className="space-y-1">
+              <Label htmlFor={`fc-${edge}`}>{edge === "from" ? "Desde" : "Hasta"}</Label>
+              <Input
+                id={`fc-${edge}`}
+                type="date"
+                value={range[edge]}
+                onChange={(e) => {
+                  if (!e.target.value) return;
+                  setRange({ ...range, [edge]: e.target.value });
+                  setOffset(0);
+                }}
+              />
+            </div>
+          ))}
+        </div>
       )}
       {query.isError && (
         <p role="alert" className="text-sm text-destructive">

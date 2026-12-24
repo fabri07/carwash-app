@@ -14,13 +14,13 @@ import {
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Pager } from "@/features/clientes/Pager";
-import { useStableKey } from "@/features/operacion/useStableKey";
+import { shortHash, useStableKey } from "@/features/operacion/useStableKey";
 import { ReasonDialog } from "@/features/turnos/ReasonDialog";
 import { useIsOwner } from "@/hooks/usePermission";
 import { FormSubmitError } from "@/lib/errors";
 import { formatARS } from "@/lib/money";
 import { toast } from "@/stores/toastStore";
-import { formatDay, issuedLabel, loyaltyError, rewardState } from "./format";
+import { formatDay, issuedLabel, loyaltyError, once, rewardState } from "./format";
 import { GrantRewardForm } from "./GrantRewardForm";
 import { PromoFilter } from "./PromoFilter";
 import { PAGE_SIZE, useRefreshLoyalty, useRewards } from "./queries";
@@ -51,8 +51,12 @@ export function GrantReward({ customerId }: { customerId?: string }) {
 
   async function save(values: GrantInput) {
     try {
-      const reward = await grantReward(toGrant(values), key);
-      toast.success(`Premio creado. Código ${reward.code}.`);
+      const body = toGrant(values);
+      // La clave cambia con los datos: corregir y reintentar no se toma por un reenvío.
+      const reward = await once(grantReward(body, `${key}:${shortHash(JSON.stringify(body))}`));
+      toast.success(
+        reward ? `Premio creado. Código ${reward.code}.` : "El premio ya estaba creado.",
+      );
     } catch (e) {
       throw new FormSubmitError({ field: null, message: loyaltyError(e) });
     }
@@ -109,7 +113,7 @@ export function VoidReward({ reward }: { reward: Reward }) {
         variant="destructive"
         onSubmit={async (reason) => {
           try {
-            await voidReward(reward.id, reason, key);
+            await once(voidReward(reward.id, reason, key));
           } catch (e) {
             throw new Error(loyaltyError(e));
           }
@@ -137,6 +141,9 @@ export function RewardsTab({ preset }: { preset: RewardsPreset }) {
     ...(range ?? {}),
   });
   const data = query.data;
+  if (data && !query.isPlaceholderData && offset > 0 && offset >= data.total) {
+    setOffset(Math.max(0, offset - PAGE_SIZE));
+  }
 
   return (
     <div className="space-y-3">

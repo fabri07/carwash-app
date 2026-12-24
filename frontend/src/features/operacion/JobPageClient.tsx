@@ -85,6 +85,8 @@ function JobScreen({ id }: { id: string }) {
       </div>
     );
   }
+  // Sin saldo no hay cobro abierto: si no, quedan escondidos «Cobrar y entregar» y la propina.
+  if (paying && jobQuery.data.balance_due_cents <= 0) setPaying(false);
   // El job del servidor más lo que sigue pendiente en la cola (se ve hasta que sincroniza).
   const { job, voidPending } = applyPending(jobQuery.data, pending);
   const stale = jobQuery.isError || jobQuery.fetchStatus === "paused";
@@ -256,6 +258,8 @@ function JobScreen({ id }: { id: string }) {
             )}
             {paying && (
               <PayPanel
+                // El importe se toma al abrir: si cambia el saldo (un premio), arranca de nuevo.
+                key={job.balance_due_cents}
                 balanceCents={job.balance_due_cents}
                 methods={methods.data?.items ?? []}
                 busy={busy}

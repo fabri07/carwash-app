@@ -9,7 +9,7 @@ const rewardShape = {
   reward_percent: z.string(),
   reward_amount: z.number().nullable(),
   reward_service_id: z.string(),
-  reward_text: z.string().trim().max(200, "Hasta 200 caracteres"),
+  reward_text: z.string().trim().max(120, "Hasta 120 caracteres"),
 };
 
 interface RewardInput {
@@ -58,7 +58,7 @@ const days = z
 
 export const promoSchema = z
   .object({
-    name: z.string().trim().min(1, "Poné un nombre").max(80, "Hasta 80 caracteres"),
+    name: z.string().trim().min(1, "Poné un nombre").max(60, "Hasta 60 caracteres"),
     earn_type: z.enum(["VISITAS", "GASTO"]),
     visits: z.string().trim(),
     amount: z.number().nullable(),

@@ -6,10 +6,12 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import userEvent from "@testing-library/user-event";
+import { AxiosError, AxiosHeaders, type InternalAxiosRequestConfig } from "axios";
 
 import { CustomerLoyaltySection, parseDelta } from "@/features/fidelidad/CustomerLoyaltySection";
 import { FidelidadPageClient } from "@/features/fidelidad/FidelidadPageClient";
 import { JobLoyaltyPanel } from "@/features/fidelidad/JobLoyaltyPanel";
+import { PromoForm } from "@/features/fidelidad/PromoForm";
 import {
   grantDefaults,
   grantSchema,
@@ -24,6 +26,7 @@ import * as fidelidadService from "@/features/fidelidad/service";
 import type { Card, Promo, Reward } from "@/features/fidelidad/types";
 import type { Job } from "@/features/operacion/types";
 import * as clientesService from "@/features/clientes/service";
+import { servicesApi } from "@/services/catalog.service";
 import { useAuthStore } from "@/stores/authStore";
 import type { PermissionCode } from "@/types/api";
 
@@ -544,5 +547,56 @@ describe("regalar y listar", () => {
       ),
     );
     expect(await screen.findByText(/Última visita 01\/11\/2026/)).toBeInTheDocument();
+  });
+});
+
+describe("hallazgos de la revisión", () => {
+  it("reintentar un regalo que ya se guardó cuenta como hecho", async () => {
+    const config = { headers: new AxiosHeaders() } as InternalAxiosRequestConfig;
+    api.grantReward.mockRejectedValue(
+      new AxiosError("x", "ERR_BAD_REQUEST", config, null, {
+        status: 409,
+        data: { detail: { code: "DUPLICATE_IDEMPOTENT", message: "x" } },
+        statusText: "",
+        headers: {},
+        config,
+      }),
+    );
+    renderUi(<FidelidadPageClient />);
+    await userEvent.click(screen.getByRole("tab", { name: "Premios" }));
+    await userEvent.click(screen.getByRole("button", { name: "Regalar premio" }));
+    await userEvent.click(screen.getByRole("switch"));
+    await userEvent.selectOptions(screen.getByLabelText("Premio"), "TEXTO");
+    await userEvent.type(screen.getByLabelText("Premio escrito"), "Aromatizante");
+    await userEvent.type(screen.getByLabelText("Motivo"), "rifa");
+    await userEvent.click(screen.getByRole("button", { name: "Regalar" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("usa los mismos topes de texto que el servidor", () => {
+    const name = (n: number) => ({ ...promoDefaults(), visits: "4", name: "a".repeat(n) });
+    const base = { ...name(60), reward_kind: "TEXTO" as const };
+    expect(() => promoSchema.parse({ ...base, reward_text: "b".repeat(120) })).not.toThrow();
+    expect(() => promoSchema.parse({ ...base, reward_text: "b".repeat(121) })).toThrow();
+    expect(() => promoSchema.parse({ ...base, name: "a".repeat(61), reward_text: "b" })).toThrow();
+  });
+
+  it("un servicio anulado de la promo se puede sacar", async () => {
+    jest.mocked(servicesApi.list).mockResolvedValue({
+      items: [{ id: "sv-vivo", name: "Lavado" }],
+      total: 1,
+    } as never);
+    const onSubmit = jest.fn().mockResolvedValue(undefined);
+    renderUi(
+      <PromoForm
+        promo={{ ...promo, rule: { ...promo.rule, service_ids: ["sv-anulado"] } }}
+        onSubmit={onSubmit}
+        onCancel={() => undefined}
+      />,
+    );
+    await userEvent.click(await screen.findByRole("checkbox", { name: /Servicio anulado/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Guardar cambios" }));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalled());
+    expect(onSubmit.mock.calls[0]![0].service_ids).toEqual([]);
   });
 });

@@ -43,7 +43,10 @@ export function CustomerPicker({
         value={text}
         onChange={(e) => setText(e.target.value)}
       />
-      {q.trim() && (
+      {q.trim() && results.isPlaceholderData && (
+        <p className="text-sm text-muted-foreground">Buscando…</p>
+      )}
+      {q.trim() && !results.isPlaceholderData && (
         <ul className="space-y-1">
           {results.data?.items.map((c) => (
             <li key={c.id}>

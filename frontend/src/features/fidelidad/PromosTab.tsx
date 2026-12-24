@@ -17,7 +17,8 @@ import { Pager } from "@/features/clientes/Pager";
 import { FormSubmitError } from "@/lib/errors";
 import { formatARS } from "@/lib/money";
 import { toast } from "@/stores/toastStore";
-import { loyaltyError, rewardLabel } from "./format";
+import { loyaltyError, rewardLabel, once } from "./format";
+import { shortHash } from "@/features/operacion/useStableKey";
 import { PromoForm } from "./PromoForm";
 import { PAGE_SIZE, usePromos, useRefreshLoyalty } from "./queries";
 import { toPromoCreate, toPromoPatch, type PromoInput } from "./schemas";
@@ -43,7 +44,10 @@ export function PromosTab() {
   async function save(values: PromoInput) {
     try {
       if (open?.kind === "edit") await updatePromo(open.promo.id, toPromoPatch(values));
-      else if (open?.kind === "create") await createPromo(toPromoCreate(values), open.key);
+      else if (open?.kind === "create") {
+        const body = toPromoCreate(values);
+        await once(createPromo(body, `${open.key}:${shortHash(JSON.stringify(body))}`));
+      }
     } catch (e) {
       throw new FormSubmitError({ field: null, message: loyaltyError(e) });
     }
@@ -75,6 +79,9 @@ export function PromosTab() {
   }
 
   const data = promos.data;
+  if (data && !promos.isPlaceholderData && offset > 0 && offset >= data.total) {
+    setOffset(Math.max(0, offset - PAGE_SIZE));
+  }
   return (
     <div className="space-y-3">
       <Button type="button" onClick={() => setOpen({ kind: "create", key: crypto.randomUUID() })}>
