@@ -306,6 +306,47 @@ async def test_quitar_el_premio_lo_devuelve_y_despues_de_cobrar_es_del_dueno(lav
     assert vale.status == RewardStatus.DISPONIBLE and vale.job_id is None
 
 
+async def test_pagado_por_completo_cuenta_como_cobrado_para_quitar_el_premio(lav):
+    vale = await _fid(lav).grant_reward(
+        customer_id=lav.cliente, kind=RewardKind.PORCENTAJE, value=1_000, reason="x"
+    )
+    job = await lav.walk_in(llegada=T, cliente=lav.cliente)
+    job = await _canjear(lav, job, vale)
+    await _cobrar(lav, job)
+    assert job.status == JobStatus.PRESENTE and await lav.jobs.balance(job.id) == 0
+    descuento = job.reward_discount_cents
+    with pytest.raises(GuardFailedError):
+        await lav.jobs.remove_reward(job.id, idempotency_key=_k(), occurred_at=T, is_owner=False)
+    with pytest.raises(GuardFailedError):  # el dueño, pero sin motivo
+        await lav.jobs.remove_reward(job.id, idempotency_key=_k(), occurred_at=T, is_owner=True)
+    assert job.reward_discount_cents == descuento and vale.status == RewardStatus.CANJEADO
+    job = await lav.jobs.remove_reward(
+        job.id, idempotency_key=_k(), occurred_at=T, is_owner=True, reason="no correspondía"
+    )
+    assert await lav.jobs.balance(job.id) == descuento  # queda la deuda (C3)
+    assert vale.status == RewardStatus.DISPONIBLE
+
+
+async def test_con_un_pago_parcial_quien_cobra_todavia_puede_quitar_el_premio(lav):
+    vale = await _fid(lav).grant_reward(
+        customer_id=lav.cliente, kind=RewardKind.PORCENTAJE, value=1_000, reason="x"
+    )
+    job = await _canjear(lav, await lav.walk_in(llegada=T, cliente=lav.cliente), vale)
+    await lav.jobs.record_payment(job.id, lav.pago(100_000))
+    job = await lav.jobs.remove_reward(job.id, idempotency_key=_k(), occurred_at=T, is_owner=False)
+    assert job.reward_discount_cents == 0
+
+
+async def test_un_premio_que_cubre_todo_sin_pagos_se_puede_quitar(lav):
+    vale = await _fid(lav).grant_reward(
+        customer_id=lav.cliente, kind=RewardKind.PORCENTAJE, value=10_000, reason="x"
+    )
+    job = await _canjear(lav, await lav.walk_in(llegada=T, cliente=lav.cliente), vale)
+    assert await lav.jobs.balance(job.id) == 0
+    job = await lav.jobs.remove_reward(job.id, idempotency_key=_k(), occurred_at=T, is_owner=False)
+    assert job.reward_discount_cents == 0
+
+
 async def test_no_se_canjea_si_la_sena_supera_el_total_con_premio(lav):
     turno = await lav.turno_con_sena()
     await lav.turnos.confirm_deposit(turno.id, lav.pago(900_000), now=AHORA)

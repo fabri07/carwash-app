@@ -1326,8 +1326,9 @@ class JobService(ServiceBase):
         is_owner: bool,
         reason: str | None = None,
     ) -> Job:
-        """`REWARD_REMOVED`: el premio vuelve a estar disponible. Con el trabajo ya cobrado, solo
-        el dueño y con motivo; queda la deuda (C3)."""
+        """`REWARD_REMOVED`: el premio vuelve a estar disponible. Con el trabajo ya cobrado, o
+        pagado por completo aunque no esté cerrado, solo el dueño y con motivo; queda la deuda
+        (C3)."""
         await self._enter()
         key = require_key(idempotency_key)
         require_instant(occurred_at)
@@ -1339,9 +1340,12 @@ class JobService(ServiceBase):
         if reward is None:
             raise GuardFailedError("the job has no reward")
         cleaned = (reason or "").strip() or None
-        if job.status in _SETTLED_STATUSES:
+        # Un total en 0 (el premio cubre todo) no es un pago: no hay deuda que se le invente a
+        # alguien que ya pagó.
+        paid_in_full = _total_of(job) > 0 and await self._balance(job) <= 0
+        if job.status in _SETTLED_STATUSES or paid_in_full:
             if not is_owner:
-                raise OwnerRequiredError("only the owner removes a reward from a settled job")
+                raise OwnerRequiredError("only the owner removes a reward from a paid job")
             cleaned = require_reason(cleaned)
         await self._release_reward(job, reward, key=key, occurred_at=occurred_at, reason=cleaned)
         await self._settle_if_paid(job, key, occurred_at)

@@ -20,6 +20,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Guard } from "@/features/operacion/Guard";
 import { JOB_STATUS } from "@/features/operacion/status";
 import { useSettings } from "@/features/configuracion/queries";
+import { CustomerLoyaltySection } from "@/features/fidelidad/CustomerLoyaltySection";
 import { useCan } from "@/hooks/usePermission";
 import { apiErrorCode, FormSubmitError, genericMessage } from "@/lib/errors";
 import { formatARS } from "@/lib/money";
@@ -306,6 +307,8 @@ function Ficha({ id }: { id: string }) {
           value={stats.last_visit_at ? formatDate(stats.last_visit_at, timeZone) : "Sin lavados"}
         />
       </dl>
+
+      <CustomerLoyaltySection customerId={id} />
 
       <section aria-labelledby="vehicles-title" className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">

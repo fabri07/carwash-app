@@ -404,7 +404,7 @@ async def remove_reward(
     user: CashierUser,
     idempotency_key: RequiredKey,
 ) -> JobResponse:
-    """Deshace el canje. Con el trabajo ya cobrado, solo el dueño y con motivo."""
+    """Deshace el canje. Con el trabajo cobrado o pagado, solo el dueño y con motivo."""
     await guard_operation(
         _jobs(session, user).remove_reward(
             id,

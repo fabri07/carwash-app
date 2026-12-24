@@ -7,6 +7,7 @@ import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { JobLoyaltyPanel } from "@/features/fidelidad/JobLoyaltyPanel";
 import { useCan } from "@/hooks/usePermission";
 import { ReasonDialog } from "@/features/turnos/ReasonDialog";
 import { formatARS } from "@/lib/money";
@@ -223,6 +224,9 @@ function JobScreen({ id }: { id: string }) {
           )}
         </div>
       )}
+
+      {/* Antes de cobrar: el premio baja el total. */}
+      <JobLoyaltyPanel job={job} hasPending={pending.length > 0} />
 
       {/* Cobrar vale con saldo en FINALIZADO, RETIRADO con deuda y COBRADO con saldo por un cobro anulado. */}
       {canCharge &&

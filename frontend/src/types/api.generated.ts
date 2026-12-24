@@ -1532,7 +1532,7 @@ export interface paths {
         put?: never;
         /**
          * Remove Reward
-         * @description Deshace el canje. Con el trabajo ya cobrado, solo el dueño y con motivo.
+         * @description Deshace el canje. Con el trabajo cobrado o pagado, solo el dueño y con motivo.
          */
         post: operations["remove_reward_v1_jobs__id__reward_remove_post"];
         delete?: never;
