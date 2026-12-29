@@ -283,11 +283,31 @@ async def test_un_vale_vencido_no_se_canjea(lav):
         kind=RewardKind.PORCENTAJE,
         value=1_000,
         transferable=True,
-        expires_on=T.date() - timedelta(days=400),
         reason="x",
     )
+    vale.expires_on = T.date() - timedelta(days=400)  # venció después de regalarlo
     with pytest.raises(GuardFailedError):
         await _canjear(lav, await _trabajo(lav), vale)
+
+
+async def test_no_se_regala_un_premio_que_nace_vencido(lav):
+    fid = _fid(lav)
+    hoy = await fid.local_day()
+    datos = {
+        "customer_id": lav.cliente,
+        "kind": RewardKind.TEXTO,
+        "text": "Aromatizante",
+        "reason": "x",
+    }
+    with pytest.raises(GuardFailedError, match="in the past"):
+        await fid.grant_reward(**datos, expires_on=hoy - timedelta(days=1))
+    assert (await fid.grant_reward(**datos, expires_on=hoy)).expires_on == hoy
+
+
+async def test_quitar_sellos_sin_tener_ninguno_es_un_error(lav):
+    promo = await _promo(lav)
+    with pytest.raises(GuardFailedError, match="no stamps"):
+        await _fid(lav).adjust(lav.cliente, promo.id, delta=-1, reason="x")
 
 
 async def test_quitar_el_premio_lo_devuelve_y_despues_de_cobrar_es_del_dueno(lav):

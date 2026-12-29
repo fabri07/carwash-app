@@ -86,6 +86,8 @@ const GUARDS: [RegExp, string][] = [
   [/free service is not|does not apply/i, "El premio no vale para los servicios de este trabajo."],
   [/remove the reward/i, "Primero quitá el premio para cambiar el cliente."],
   [/one adjustment fills/i, "Es demasiado para un solo ajuste."],
+  [/no stamps to remove/i, "No tiene sellos para quitar en esa promo."],
+  [/cannot be in the past/i, "El vencimiento no puede ser una fecha pasada."],
 ];
 
 export function loyaltyError(e: unknown): string {

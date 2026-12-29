@@ -57,6 +57,8 @@ function JobScreen({ id }: { id: string }) {
   const [cancelling, setCancelling] = useState(false);
   const [voiding, setVoiding] = useState<string | null>(null);
 
+  const [loyaltyBusy, setLoyaltyBusy] = useState(false);
+
   const pending = usePendingForJob(id);
 
   // Sin datos todavía: cargando, sin red (consulta pausada o error de red) o un 404/403 real.
@@ -93,6 +95,8 @@ function JobScreen({ id }: { id: string }) {
   const status = JOB_STATUS[job.status];
   const canOperate = can("JOBS_OPERAR");
   const canCharge = can("COBROS_REGISTRAR");
+  // Con un canje en camino el saldo puede cambiar: no se cobra hasta saber cuánto quedó.
+  const chargeBusy = busy || loyaltyBusy;
   const canVoid = can("COBROS_ANULAR");
   const tips = tipsOf(job);
   const voidingTip = tips.some((t) => t.id === voiding);
@@ -228,7 +232,7 @@ function JobScreen({ id }: { id: string }) {
       )}
 
       {/* Antes de cobrar: el premio baja el total. */}
-      <JobLoyaltyPanel job={job} hasPending={pending.length > 0} />
+      <JobLoyaltyPanel job={job} hasPending={pending.length > 0} onBusyChange={setLoyaltyBusy} />
 
       {/* Cobrar vale con saldo en FINALIZADO, RETIRADO con deuda y COBRADO con saldo por un cobro anulado. */}
       {canCharge &&
@@ -239,7 +243,7 @@ function JobScreen({ id }: { id: string }) {
             {!paying ? (
               <Button
                 className={BIG_ACTION}
-                disabled={busy || !methods.data}
+                disabled={chargeBusy || !methods.data}
                 onClick={() => setPaying(true)}
               >
                 COBRAR {formatARS(job.balance_due_cents)}
@@ -262,7 +266,7 @@ function JobScreen({ id }: { id: string }) {
                 key={job.balance_due_cents}
                 balanceCents={job.balance_due_cents}
                 methods={methods.data?.items ?? []}
-                busy={busy}
+                busy={chargeBusy}
                 onConfirm={(methodId, amount) => void pay(methodId, amount)}
                 onCancel={() => setPaying(false)}
               />
@@ -276,7 +280,7 @@ function JobScreen({ id }: { id: string }) {
           {!delivering ? (
             <Button
               className={BIG_ACTION}
-              disabled={busy || !methods.data}
+              disabled={chargeBusy || !methods.data}
               onClick={() => setDelivering(true)}
             >
               COBRAR Y ENTREGAR
@@ -285,7 +289,7 @@ function JobScreen({ id }: { id: string }) {
             <DeliverPanel
               balanceCents={job.balance_due_cents}
               methods={methods.data?.items ?? []}
-              busy={busy}
+              busy={chargeBusy}
               onConfirm={(methodId, tip) => void deliver(methodId, tip)}
               onCancel={() => setDelivering(false)}
             />

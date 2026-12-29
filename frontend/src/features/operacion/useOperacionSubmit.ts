@@ -10,6 +10,7 @@ import {
   type OfflinePostMeta,
 } from "@/hooks/useOfflineSubmit";
 import { cajaKeys } from "@/features/caja/queries";
+import { fidelidadKeys } from "@/features/fidelidad/queries";
 import { gastosHandlers } from "@/features/gastos/useGastosOffline";
 import { turnosKeys } from "@/features/turnos/queries";
 import { operacionKeys } from "./queries";
@@ -73,7 +74,8 @@ export type Outcome =
   | { status: "queued"; httpError?: boolean }
   | { status: "error"; error: unknown };
 
-const INVALIDATE = [operacionKeys.all, turnosKeys.all, cajaKeys.all];
+// Cobrar o anular un cobro también mueve sellos y premios.
+const INVALIDATE = [operacionKeys.all, turnosKeys.all, cajaKeys.all, fidelidadKeys.all];
 
 /** Quiénes son un `Job` completo: se guarda en el caché para no pedirlo de nuevo. */
 function looksLikeJob(data: unknown): data is Job {
