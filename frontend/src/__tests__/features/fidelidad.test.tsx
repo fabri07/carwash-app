@@ -311,6 +311,25 @@ describe("premio en el trabajo", () => {
     );
   });
 
+  it("cobrado con deuda: el dueño puede volver a canjear", () => {
+    renderUi(<JobLoyaltyPanel job={{ ...job, status: "COBRADO" }} hasPending={false} />);
+    expect(screen.getByLabelText("Código de premio o vale")).toBeInTheDocument();
+  });
+
+  it.each([
+    ["un empleado, con deuda", 1000, true],
+    ["el dueño, sin deuda", 0, false],
+  ])("cobrado: no ofrece canjear a %s", (_name, balance, staff) => {
+    if (staff) asStaff(["COBROS_REGISTRAR"]);
+    renderUi(
+      <JobLoyaltyPanel
+        job={{ ...job, status: "COBRADO", balance_due_cents: balance }}
+        hasPending={false}
+      />,
+    );
+    expect(screen.queryByLabelText("Código de premio o vale")).toBeNull();
+  });
+
   it("cobrado: un empleado no quita el premio", () => {
     asStaff(["COBROS_REGISTRAR"]);
     const reward = {

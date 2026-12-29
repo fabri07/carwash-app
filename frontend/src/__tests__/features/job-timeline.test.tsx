@@ -54,3 +54,19 @@ describe("línea de tiempo: cobro y propina", () => {
     expect(screen.getByText("Propina registrada")).toBeInTheDocument();
   });
 });
+
+describe("línea de tiempo: motivo", () => {
+  it("muestra el motivo cuando el evento lo trae", () => {
+    events.data = {
+      pages: [
+        {
+          items: [
+            evento({ id: "a", event_type: "REWARD_REMOVED", metadata: { reason: "por error" } }),
+          ],
+        },
+      ],
+    };
+    render(<JobTimeline jobId="j" timeZone="America/Argentina/Buenos_Aires" />);
+    expect(screen.getByText("Motivo: por error")).toBeInTheDocument();
+  });
+});

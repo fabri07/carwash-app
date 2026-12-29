@@ -367,6 +367,35 @@ async def test_un_premio_que_cubre_todo_sin_pagos_se_puede_quitar(lav):
     assert job.reward_discount_cents == 0
 
 
+async def test_el_dueno_repone_un_premio_quitado_de_un_trabajo_cobrado(lav):
+    vale = await _fid(lav).grant_reward(
+        customer_id=lav.cliente, kind=RewardKind.PORCENTAJE, value=10_000, reason="x"
+    )
+    job = await _canjear(lav, await _trabajo(lav), vale)
+    job = await lav.jobs.remove_reward(
+        job.id, idempotency_key=_k(), occurred_at=T, is_owner=True, reason="por error"
+    )
+    with pytest.raises(GuardFailedError, match="only the owner"):
+        await lav.jobs.apply_reward(job.id, reward_id=vale.id, idempotency_key=_k(), occurred_at=T)
+    job = await lav.jobs.apply_reward(
+        job.id, reward_id=vale.id, idempotency_key=_k(), occurred_at=T, is_owner=True
+    )
+    assert job.status == JobStatus.COBRADO and await lav.jobs.balance(job.id) == 0
+    assert vale.status == RewardStatus.CANJEADO and vale.job_id == job.id
+
+
+async def test_un_cobrado_sin_deuda_no_admite_premio(lav):
+    vale = await _fid(lav).grant_reward(
+        customer_id=lav.cliente, kind=RewardKind.PORCENTAJE, value=1_000, reason="x"
+    )
+    job = await _cobrado(lav)
+    with pytest.raises(GuardFailedError, match="no debt"):
+        await lav.jobs.apply_reward(
+            job.id, reward_id=vale.id, idempotency_key=_k(), occurred_at=T, is_owner=True
+        )
+    assert vale.status == RewardStatus.DISPONIBLE
+
+
 async def test_no_se_canjea_si_la_sena_supera_el_total_con_premio(lav):
     turno = await lav.turno_con_sena()
     await lav.turnos.confirm_deposit(turno.id, lav.pago(900_000), now=AHORA)

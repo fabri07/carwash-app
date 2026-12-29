@@ -383,7 +383,8 @@ async def apply_reward(
     user: CashierUser,
     idempotency_key: RequiredKey,
 ) -> JobResponse:
-    """Canjea un premio antes de cobrar: uno por trabajo. Si cubre todo, pasa a `COBRADO`."""
+    """Canjea un premio antes de cobrar: uno por trabajo. Si cubre todo, pasa a `COBRADO`.
+    Con el trabajo ya cobrado, solo el dueño y si quedó con deuda."""
     await guard_operation(
         _jobs(session, user).apply_reward(
             id,
@@ -391,6 +392,7 @@ async def apply_reward(
             reward_id=body.reward_id,
             idempotency_key=idempotency_key,
             occurred_at=body.occurred_at,
+            is_owner=user.role == Role.OWNER,
         )
     )
     return await _response(session, user, id)
