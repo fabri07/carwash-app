@@ -100,6 +100,8 @@ con la suma de sus movimientos y agrega la diferencia. Es idempotente y **nunca 
 - **Quitar el premio:** antes de `COBRADO`, quien puede canjear; después, el dueño con motivo, y queda la
   deuda (como C3). Vuelve a `DISPONIBLE`. **Enmienda 2026-12-23:** un trabajo con total mayor que 0 y
   pagado por completo cuenta como `COBRADO` para esto, aunque el auto siga en el local.
+- **Enmienda 2026-12-28:** en un trabajo `COBRADO` o `RETIRADO` con deuda, el dueño (solo él) puede
+  volver a canjear, para reponer un premio quitado por error. Sin deuda no se canjea.
 - `cancel_for_delay` libera el premio.
 
 ### 1.5 Sorteo

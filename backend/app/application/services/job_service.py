@@ -1231,8 +1231,10 @@ class JobService(ServiceBase):
         occurred_at: datetime,
         code: str | None = None,
         reward_id: uuid.UUID | None = None,
+        is_owner: bool = False,
     ) -> Job:
-        """`REWARD_APPLIED` (FASE-7C §1.4): un premio por trabajo, antes de cobrar."""
+        """`REWARD_APPLIED` (FASE-7C §1.4): un premio por trabajo, antes de cobrar. Con el
+        trabajo ya cobrado, solo el dueño y si quedó con deuda (reponer uno quitado)."""
         await self._enter()
         key = require_key(idempotency_key)
         require_instant(occurred_at)
@@ -1242,6 +1244,11 @@ class JobService(ServiceBase):
         if await self._replay(key, job.id, _E.REWARD_APPLIED) is not None:
             return job
         apply_event(job.status, _E.REWARD_APPLIED)
+        if job.status in _SETTLED_STATUSES:
+            if not is_owner:
+                raise OwnerRequiredError("only the owner adds a reward to a paid job")
+            if await self._balance(job) <= 0:
+                raise GuardFailedError("the job has no debt")
         chosen = Reward.id == reward_id if code is None else Reward.code == code.strip().upper()
         await self._lock_reward_owners(job, Reward.voided_at.is_(None), chosen)
         reward = await self._session.scalar(

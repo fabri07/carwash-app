@@ -1513,6 +1513,7 @@ export interface paths {
         /**
          * Apply Reward
          * @description Canjea un premio antes de cobrar: uno por trabajo. Si cubre todo, pasa a `COBRADO`.
+         *     Con el trabajo ya cobrado, solo el dueño y si quedó con deuda.
          */
         post: operations["apply_reward_v1_jobs__id__reward_post"];
         delete?: never;

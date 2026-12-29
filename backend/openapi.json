@@ -18757,7 +18757,7 @@
     },
     "/v1/jobs/{id}/reward": {
       "post": {
-        "description": "Canjea un premio antes de cobrar: uno por trabajo. Si cubre todo, pasa a `COBRADO`.",
+        "description": "Canjea un premio antes de cobrar: uno por trabajo. Si cubre todo, pasa a `COBRADO`.\nCon el trabajo ya cobrado, solo el dueño y si quedó con deuda.",
         "operationId": "apply_reward_v1_jobs__id__reward_post",
         "parameters": [
           {

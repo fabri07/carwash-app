@@ -240,7 +240,12 @@ export function JobLoyaltyPanel({
   const charged =
     CHARGED.includes(job.status) || (job.total_cents > 0 && job.balance_due_cents <= 0);
   const canAssign = can("JOBS_OPERAR") && (job.customer === null || isOwner);
-  const canRedeem = can("COBROS_REGISTRAR") && !job.reward && REDEEMABLE.includes(job.status);
+  // Cobrado y con deuda: el dueño puede reponer un premio quitado (contrato §1.4).
+  const canRedeem =
+    can("COBROS_REGISTRAR") &&
+    !job.reward &&
+    (REDEEMABLE.includes(job.status) ||
+      (isOwner && CHARGED.includes(job.status) && job.balance_due_cents > 0));
   const canRemove = job.reward !== null && (charged ? isOwner : can("COBROS_REGISTRAR"));
   if (!canAssign && !canRedeem && !job.reward) return null;
   const blocked = !online || hasPending;

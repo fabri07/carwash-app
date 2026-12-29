@@ -64,6 +64,11 @@ export function JobTimeline({ jobId, timeZone }: { jobId: string; timeZone: stri
               {e.metadata?.manual_entry === true && (
                 <span className="ml-2 text-xs text-muted-foreground">(carga manual)</span>
               )}
+              {typeof e.metadata?.reason === "string" && (
+                <span className="block text-xs text-muted-foreground">
+                  Motivo: {e.metadata.reason}
+                </span>
+              )}
             </span>
           </li>
         ))}

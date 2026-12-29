@@ -68,7 +68,8 @@ NON_TRANSITION_EVENTS: Mapping[JobEventType, frozenset[JobStatus]] = MappingProx
         _E.PRICE_ADJUSTED: frozenset({_J.PRESENTE, _J.EN_PROCESO, _J.FINALIZADO}),
         # F7C §1.4: el premio se canjea antes de cobrar; quitarlo después deja deuda (C3) y el
         # servicio exige que sea el dueño.
-        _E.REWARD_APPLIED: frozenset({_J.PRESENTE, _J.EN_PROCESO, _J.FINALIZADO}),
+        # Cobrado o retirado: solo el dueño y con deuda (lo exige el servicio).
+        _E.REWARD_APPLIED: _ALL - {_J.CANCELADO_DEMORA},
         _E.REWARD_REMOVED: _ALL - {_J.CANCELADO_DEMORA},
         _E.CUSTOMER_ASSIGNED: _ALL - {_J.CANCELADO_DEMORA},
     }
