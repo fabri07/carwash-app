@@ -3,7 +3,7 @@
  * cambia lo que se manda (la trampa de `CONFIGURACION` del legacy), cada número del Resumen abre su
  * lista, y el canje no se ofrece sin señal ni con acciones del trabajo sin enviar.
  */
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import userEvent from "@testing-library/user-event";
 import { AxiosError, AxiosHeaders, type InternalAxiosRequestConfig } from "axios";
@@ -11,6 +11,7 @@ import { AxiosError, AxiosHeaders, type InternalAxiosRequestConfig } from "axios
 import { CustomerLoyaltySection, parseDelta } from "@/features/fidelidad/CustomerLoyaltySection";
 import { FidelidadPageClient } from "@/features/fidelidad/FidelidadPageClient";
 import { JobLoyaltyPanel } from "@/features/fidelidad/JobLoyaltyPanel";
+import { loyaltyError } from "@/features/fidelidad/format";
 import { PromoForm } from "@/features/fidelidad/PromoForm";
 import {
   grantDefaults,
@@ -598,5 +599,153 @@ describe("hallazgos de la revisión", () => {
     await userEvent.click(screen.getByRole("button", { name: "Guardar cambios" }));
     await waitFor(() => expect(onSubmit).toHaveBeenCalled());
     expect(onSubmit.mock.calls[0]![0].service_ids).toEqual([]);
+  });
+});
+
+describe("hallazgos del T3", () => {
+  const withReward = { ...job, reward: prize, reward_discount_cents: 100 } as unknown as Job;
+  const lost = () => Promise.reject(new AxiosError("sin respuesta", "ERR_NETWORK"));
+  const panel = (j: Job) => <JobLoyaltyPanel job={j} hasPending={false} />;
+  function rerenderable(first: Job) {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const wrap = (j: Job) => <QueryClientProvider client={qc}>{panel(j)}</QueryClientProvider>;
+    const view = render(wrap(first));
+    return (j: Job) => view.rerender(wrap(j));
+  }
+
+  it("quitar premio: reintentar usa la misma clave; si el premio cambió, una nueva", async () => {
+    api.removeReward.mockImplementation(lost);
+    const show = rerenderable(withReward);
+    const remove = () => userEvent.click(screen.getByRole("button", { name: "Quitar premio" }));
+    await remove();
+    await remove();
+    show(job); // el trabajo se releyó: el quitado sí había llegado
+    show(withReward); // y se volvió a canjear
+    await remove();
+    const keys = api.removeReward.mock.calls.map((c) => c[2]);
+    expect(keys[1]).toBe(keys[0]);
+    expect(keys[2]).not.toBe(keys[0]);
+  });
+
+  it("canje: después de que el premio se puso y se quitó, la clave es nueva", async () => {
+    api.applyReward.mockImplementation(lost);
+    const show = rerenderable(job);
+    const redeem = async () => {
+      await userEvent.clear(screen.getByLabelText("Código de premio o vale"));
+      await userEvent.type(screen.getByLabelText("Código de premio o vale"), "abc");
+      await userEvent.click(screen.getByRole("button", { name: "Canjear" }));
+    };
+    await redeem();
+    show(withReward);
+    show(job);
+    await redeem();
+    const keys = api.applyReward.mock.calls.map((c) => c[2]);
+    expect(keys[1]).not.toBe(keys[0]);
+  });
+
+  it("si el cliente sí se guardó, el formulario se cierra y no se puede mandar dos veces", async () => {
+    api.assignCustomer.mockImplementation(lost);
+    const show = rerenderable(job);
+    await userEvent.click(screen.getByRole("button", { name: "Cambiar cliente" }));
+    await userEvent.type(screen.getByLabelText("Motivo del cambio"), "error");
+    await userEvent.type(screen.getByLabelText("Nombre"), "Otra persona");
+    await userEvent.click(screen.getByRole("button", { name: "Guardar cliente" }));
+    show({ ...job, customer: { id: "c2", name: "Otra persona" } } as unknown as Job);
+    expect(screen.queryByRole("button", { name: "Guardar cliente" })).toBeNull();
+  });
+
+  it("si el quitado sí llegó, el diálogo se cierra al releer y no se reabre", async () => {
+    const paid = { ...withReward, balance_due_cents: 0 } as Job;
+    const show = rerenderable(paid);
+    await userEvent.click(screen.getByRole("button", { name: "Quitar premio" }));
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    show(job);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    show(paid);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("un premio escrito en un trabajo pagado no habla de una deuda de $0", async () => {
+    renderUi(panel({ ...withReward, balance_due_cents: 0, reward_discount_cents: 0 } as Job));
+    await userEvent.click(screen.getByRole("button", { name: "Quitar premio" }));
+    expect(screen.getByText(/ya está pagado/)).toBeInTheDocument();
+    expect(screen.queryByText(/deuda/)).toBeNull();
+  });
+
+  it("un servicio de regalo anulado se avisa y hay que elegir otro", async () => {
+    jest.mocked(servicesApi.list).mockResolvedValue({
+      items: [{ id: "sv-vivo", name: "Lavado" }],
+      total: 1,
+    } as never);
+    const onSubmit = jest.fn().mockResolvedValue(undefined);
+    renderUi(
+      <PromoForm
+        promo={{
+          ...promo,
+          rule: {
+            ...promo.rule,
+            reward_kind: "SERVICIO_GRATIS",
+            reward_service_id: "sv-anulado",
+            reward_text: null,
+          },
+        }}
+        onSubmit={onSubmit}
+        onCancel={() => undefined}
+      />,
+    );
+    expect(await screen.findByText(/servicio que se regalaba fue anulado/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Guardar cambios" }));
+    expect(await screen.findByText("Elegí el servicio")).toBeInTheDocument();
+    expect(onSubmit).not.toHaveBeenCalled();
+    await userEvent.selectOptions(screen.getByLabelText("Premio"), "PORCENTAJE");
+    expect(screen.queryByText(/servicio que se regalaba fue anulado/)).toBeNull();
+    await userEvent.selectOptions(screen.getByLabelText("Premio"), "SERVICIO_GRATIS");
+    await userEvent.selectOptions(screen.getByLabelText("Servicio que se regala"), "sv-vivo");
+    await userEvent.click(screen.getByRole("button", { name: "Guardar cambios" }));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalled());
+  });
+
+  it.each([
+    ["the expiry date cannot be in the past", /fecha pasada/],
+    ["there are no stamps to remove", /No tiene sellos para quitar/],
+  ])("traduce «%s»", (message, expected) => {
+    const config = { headers: new AxiosHeaders() } as InternalAxiosRequestConfig;
+    const error = new AxiosError("x", "ERR_BAD_REQUEST", config, null, {
+      status: 422,
+      data: { detail: { code: "GUARD_FAILED", message } },
+      statusText: "",
+      headers: {},
+      config,
+    });
+    expect(loyaltyError(error)).toMatch(expected);
+  });
+
+  it("la lista de trabajos que sumaron vuelve a la primera página al cambiar las fechas", async () => {
+    api.getStampedJobs.mockResolvedValue({
+      items: [
+        {
+          job_id: "j1",
+          customer_name: "Demo",
+          arrived_at: "2026-12-01T12:00:00Z",
+          amount_cents: 1,
+        },
+      ],
+      total: 40,
+      total_cents: 40,
+      limit: 25,
+      offset: 0,
+    } as never);
+    renderUi(<FidelidadPageClient />);
+    await userEvent.click(await screen.findByRole("button", { name: /trabajos que sumaron/ }));
+    await userEvent.click(await screen.findByRole("button", { name: /siguiente/ }));
+    await waitFor(() =>
+      expect(api.getStampedJobs).toHaveBeenLastCalledWith(expect.objectContaining({ offset: 25 })),
+    );
+    fireEvent.change(screen.getByLabelText("Desde"), { target: { value: "2026-11-15" } });
+    await waitFor(() =>
+      expect(api.getStampedJobs).toHaveBeenLastCalledWith(
+        expect.objectContaining({ from: "2026-11-15", offset: 0 }),
+      ),
+    );
   });
 });

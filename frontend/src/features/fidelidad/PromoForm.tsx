@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 
@@ -41,6 +42,18 @@ export function PromoForm({
   const removed = services.length
     ? selected.filter((id) => !services.some((s) => s.id === id))
     : [];
+  // El de regalo, en cambio, no se puede dejar: se vacía para que haya que elegir otro.
+  const gift = useWatch({ control: form.control, name: "reward_service_id" });
+  const rewardKind = useWatch({ control: form.control, name: "reward_kind" });
+  const giftRemoved =
+    services.length > 0 &&
+    Boolean(promo?.rule.reward_service_id) &&
+    !services.some((s) => s.id === promo?.rule.reward_service_id);
+  useEffect(() => {
+    if (giftRemoved && gift === promo?.rule.reward_service_id) {
+      form.setValue("reward_service_id", "");
+    }
+  }, [form, gift, giftRemoved, promo]);
 
   function toggle(id: string, on: boolean) {
     form.setValue("service_ids", on ? [...selected, id] : selected.filter((s) => s !== id), {
@@ -92,6 +105,11 @@ export function PromoForm({
           </div>
         </fieldset>
         <RewardFields control={form.control} />
+        {giftRemoved && !gift && rewardKind === "SERVICIO_GRATIS" && (
+          <p role="status" className="text-sm text-destructive">
+            El servicio que se regalaba fue anulado: elegí otro.
+          </p>
+        )}
         <TextField
           control={form.control}
           name="card_days"

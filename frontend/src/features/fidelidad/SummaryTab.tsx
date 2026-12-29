@@ -205,7 +205,14 @@ export function SummaryTab({
               Para ver las listas hace falta el permiso de clientes.
             </p>
           )}
-          {stamped && <StampedList range={range} promoId={promoId} />}
+          {stamped && (
+            // Otras fechas u otra promo son otra lista: arranca en la primera página.
+            <StampedList
+              key={`${range.from}|${range.to}|${promoId}`}
+              range={range}
+              promoId={promoId}
+            />
+          )}
         </>
       )}
     </div>

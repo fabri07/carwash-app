@@ -348,6 +348,9 @@ class LoyaltyService(LoyaltyLedger):
                 reason=cleaned,
             )
         elif delta < 0:
+            cards = await self._cards(customer_id, promo.id)
+            if not any([await self._progress(card.id) > 0 for card in cards]):
+                raise GuardFailedError("there are no stamps to remove")
             await self._remove(
                 customer_id,
                 promo,
@@ -406,6 +409,8 @@ class LoyaltyService(LoyaltyLedger):
             await self._require_customer(customer_id)
         elif not transferable:
             raise GuardFailedError("a reward without a customer must be a transferable voucher")
+        if expires_on is not None and expires_on < await self.local_day():
+            raise GuardFailedError("the expiry date cannot be in the past")
         value, service_id, text = await self._check_value(kind, value, service_id, text)
         reward = Reward(
             tenant_id=self._tenant_id,

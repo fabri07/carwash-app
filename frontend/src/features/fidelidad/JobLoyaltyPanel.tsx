@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 
 import { Button } from "@/components/ui/button";
@@ -50,8 +50,9 @@ function useJobAction(jobId: string): Run {
     } catch (e) {
       const message = loyaltyError(e);
       setError(message);
-      // La pantalla puede estar vieja (cobrado desde otro teléfono): se relee el trabajo.
-      void queryClient.invalidateQueries({ queryKey: operacionKeys.job(jobId) });
+      // La pantalla puede estar vieja (cobrado desde otro teléfono): se relee el trabajo. Se espera:
+      // hasta entonces el importe a cobrar no es de fiar.
+      await queryClient.invalidateQueries({ queryKey: operacionKeys.job(jobId) });
       return message;
     } finally {
       setBusy(false);
@@ -207,7 +208,16 @@ function Redeem({ job, blocked, action }: { job: Job; blocked: boolean; action: 
  * Cliente y premio del trabajo (FASE-7C-CONTRATO §7). Nada de esto va por la cola offline: el canje
  * necesita señal (D7C-10), y tampoco se toca mientras el trabajo tenga acciones sin enviar.
  */
-export function JobLoyaltyPanel({ job, hasPending }: { job: Job; hasPending: boolean }) {
+export function JobLoyaltyPanel({
+  job,
+  hasPending,
+  onBusyChange,
+}: {
+  job: Job;
+  hasPending: boolean;
+  /** Mientras algo de acá está en camino, el saldo puede cambiar: el cobro espera. */
+  onBusyChange?: (busy: boolean) => void;
+}) {
   const can = useCan();
   const isOwner = useIsOwner();
   const online = useOnlineStatus();
@@ -216,6 +226,14 @@ export function JobLoyaltyPanel({ job, hasPending }: { job: Job; hasPending: boo
   const [removing, setRemoving] = useState(false);
   const services = useAllServices();
   const serviceName = (id: string) => services.find((s) => s.id === id)?.name;
+  // Un premio que se puso o se quitó hace que «quitar» sea otra acción, no un reintento, y deja sin
+  // sentido el diálogo que estuviera abierto.
+  useEffect(() => {
+    renew();
+    setRemoving(false);
+  }, [renew, job.reward?.id]);
+  // Sin señal no se traba el cobro: va por la cola offline y la relectura puede tardar en volver.
+  useEffect(() => onBusyChange?.(action.busy && online), [onBusyChange, action.busy, online]);
 
   if (job.status === "CANCELADO_DEMORA") return null;
   // Pagado por completo cuenta como cobrado, aunque el auto siga en el local (contrato §1.4).
@@ -226,9 +244,12 @@ export function JobLoyaltyPanel({ job, hasPending }: { job: Job; hasPending: boo
   const canRemove = job.reward !== null && (charged ? isOwner : can("COBROS_REGISTRAR"));
   if (!canAssign && !canRedeem && !job.reward) return null;
   const blocked = !online || hasPending;
-  const debtWarning = job.reward
-    ? `El trabajo ya está pagado: el descuento se deshace y queda una deuda de ${formatARS(job.reward_discount_cents)}. Escribí el motivo.`
-    : "";
+  // Un premio escrito no descuenta plata: ahí no queda ninguna deuda.
+  const debt =
+    job.reward && job.reward_discount_cents > 0
+      ? `: el descuento se deshace y queda una deuda de ${formatARS(job.reward_discount_cents)}`
+      : "";
+  const debtWarning = `El trabajo ya está pagado${debt}. Escribí el motivo.`;
 
   /** Sin motivo mientras no esté pagado; después el servidor lo exige. */
   async function remove(reason: string | null) {
@@ -271,7 +292,15 @@ export function JobLoyaltyPanel({ job, hasPending }: { job: Job; hasPending: boo
         </div>
       )}
       {canRedeem && <Redeem job={job} blocked={blocked} action={action} />}
-      {canAssign && <AssignCustomer job={job} blocked={blocked} action={action} />}
+      {canAssign && (
+        // Si el cliente cambió, el formulario arranca de cero: otra clave, nada a medio mandar.
+        <AssignCustomer
+          key={job.customer?.id ?? "sin-cliente"}
+          job={job}
+          blocked={blocked}
+          action={action}
+        />
+      )}
       {action.error && (
         <p role="alert" className="text-sm text-destructive">
           {action.error}
