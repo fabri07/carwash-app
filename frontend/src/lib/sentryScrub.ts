@@ -22,7 +22,11 @@ export const SENSITIVE_KEY_RE =
 export const PATENTE_VALUE_RE = /\b(?:[A-Z]{2}\s?-?\d{3}\s?-?[A-Z]{2}|[A-Z]{3}\s?-?\d{3})\b/i;
 export const DNI_VALUE_RE = /\b\d{1,2}\.?\d{3}\.?\d{3}\b/;
 /** Fidelidad (F7C): claves que van enteras, y el código de premio (un vale es al portador). */
-const SENSITIVE_EXACT_KEYS = new Set(["code", "reason", "name", "text", "reward_text"]);
+/** 7C.4: además, el teléfono como lo nombra Meta y el PIN del número. */
+const SENSITIVE_EXACT_KEYS = new Set([
+  ...["code", "reason", "name", "text", "reward_text"],
+  ...["wa_id", "from", "to", "pin"],
+]);
 const SENSITIVE_QUERY_RE = /(?:^|[?&])(?:code|reason|name|text)=/i;
 const REWARD_CODE_RE = /\bP-[23456789A-HJKMNP-Z]{6}\b/;
 

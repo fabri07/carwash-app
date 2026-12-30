@@ -50,7 +50,10 @@ _SENSITIVE_KEY_RE = re.compile(
     re.IGNORECASE,
 )
 # F7C §9: nombre, código de premio y motivos. Por nombre **exacto**: `status_code` se conserva.
-_SENSITIVE_EXACT_KEYS = frozenset({"code", "reason", "name", "text", "reward_text"})
+# 7C.4: el teléfono como lo nombra Meta y el PIN del número, también por nombre exacto.
+_SENSITIVE_EXACT_KEYS = frozenset(
+    {"code", "reason", "name", "text", "reward_text", "wa_id", "from", "to", "pin"}
+)
 _SENSITIVE_QUERY_RE = re.compile(r"(?:^|&)(?:code|reason|name|text)=", re.IGNORECASE)
 _REWARD_CODE_RE = re.compile(rf"\b{REWARD_CODE_PREFIX}[{CODE_ALPHABET}]{{{REWARD_CODE_LENGTH}}}\b")
 #: El mensaje de un error de base trae los parámetros y la fila: no viaja.

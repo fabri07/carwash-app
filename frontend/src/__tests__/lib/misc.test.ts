@@ -30,6 +30,10 @@ describe("sentryScrub (patente es el PII fuerte)", () => {
       expect(redactValue(key, "Ana")).toBe(REDACTED);
     }
     expect(redactValue("category", "Insumos")).toBe("Insumos");
+    for (const key of ["wa_id", "from", "to", "pin", "access_token"]) {
+      expect(redactValue(key, "549")).toBe(REDACTED);
+    }
+    expect(redactValue("total", "3")).toBe("3");
   });
 
   it("redacta por clave y por valor", () => {

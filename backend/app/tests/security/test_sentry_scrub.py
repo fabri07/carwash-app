@@ -82,3 +82,31 @@ def test_la_query_de_un_breadcrumb_http_no_viaja():
     event = sentry._scrub_event({"breadcrumbs": {"values": [crumb]}}, {})
     assert event is not None
     assert "abc" not in str(event)
+
+
+def test_los_datos_de_meta_no_viajan():
+    """7C.4: teléfono del webhook (`wa_id`, `from`, `to`), token y PIN del número."""
+    out = sentry._scrub_event(
+        {
+            "extra": {
+                "wa_id": "5493510000001",
+                "from": "5493510000001",
+                "to": "+5493510000001",
+                "access_token": "EAAG",
+                "pin": "123456",
+                "total": "3",
+                "stopped": "no",
+            }
+        },
+        {},
+    )
+    assert out is not None
+    assert out["extra"] == {
+        "wa_id": "[Filtered]",
+        "from": "[Filtered]",
+        "to": "[Filtered]",
+        "access_token": "[Filtered]",
+        "pin": "[Filtered]",
+        "total": "3",
+        "stopped": "no",
+    }
