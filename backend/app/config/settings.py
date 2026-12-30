@@ -9,6 +9,7 @@ import json
 from functools import lru_cache
 from typing import Annotated, Literal
 
+from cryptography.fernet import Fernet
 from pydantic import AliasChoices, Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
@@ -64,6 +65,16 @@ class Settings(BaseSettings):
     R2_BUCKET: str = ""
     #: URL pública del bucket (dominio propio o `https://pub-<hash>.r2.dev`), sin `/` final.
     R2_PUBLIC_BASE_URL: str = ""
+
+    #: Avisos por WhatsApp (FASE-7C-CONTRATO §5). Son de la plataforma, no de cada negocio. Con
+    #: alguna vacía (o una clave mal formada), conectar responde 503 y el resto funciona igual.
+    META_APP_ID: str = ""
+    META_APP_SECRET: str = ""
+    META_CONFIG_ID: str = ""
+    META_VERIFY_TOKEN: str = ""
+    META_GRAPH_VERSION: str = "v26.0"
+    #: Claves Fernet separadas por coma: cifra la primera, descifran todas.
+    CREDENTIALS_ENCRYPTION_KEY: str = ""
 
     @field_validator("CORS_ORIGINS", mode="before")
     @classmethod
@@ -130,6 +141,24 @@ class Settings(BaseSettings):
             self.R2_BUCKET,
             self.R2_PUBLIC_BASE_URL,
         )
+
+    @property
+    def credential_keys(self) -> list[str]:
+        return [k.strip() for k in self.CREDENTIALS_ENCRYPTION_KEY.split(",") if k.strip()]
+
+    @property
+    def whatsapp_configured(self) -> bool:
+        values = (
+            self.META_APP_ID,
+            self.META_APP_SECRET,
+            self.META_CONFIG_ID,
+            self.META_VERIFY_TOKEN,
+        )
+        try:
+            keys = [Fernet(k) for k in self.credential_keys]
+        except ValueError:
+            return False
+        return bool(keys) and all(v.strip() for v in values)
 
     @property
     def r2_configured(self) -> bool:

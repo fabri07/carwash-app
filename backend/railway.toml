@@ -29,6 +29,9 @@
 #   SEED_STAGING_PASSWORD      ≥ 12 caracteres                (no se define en prod)
 #       Sin default: seed_staging.py falla si falta. Se re-aplica en cada deploy.
 #   SENTRY_DSN                 opcional                       opcional
+#   META_APP_ID, META_APP_SECRET, META_CONFIG_ID, META_VERIFY_TOKEN, CREDENTIALS_ENCRYPTION_KEY
+#       Avisos por WhatsApp (docs/WHATSAPP-ALTA.md): opcionales; sin ellas, conectar responde 503.
+#       El servicio del worker lleva las mismas y además SERVICE_ROLE=worker.
 #
 # ── DECISIÓN PENDIENTE DEL DUEÑO (no tomada en T2) ───────────────────────────
 # Staging y producción comparten el dominio registrable carwashdetailapp.com. El prefijo
