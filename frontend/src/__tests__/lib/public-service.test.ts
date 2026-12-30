@@ -49,6 +49,7 @@ describe("cliente del turnero público", () => {
       name: "Cliente Web",
       phone: "3510000001",
       accept_policy: true,
+      whatsapp_consent: false,
     };
     await createBooking("lavadero-norte", reserva, "clave-1");
     expect(post).toHaveBeenLastCalledWith("/lavadero-norte/bookings", reserva, {
