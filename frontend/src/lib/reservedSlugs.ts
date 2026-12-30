@@ -26,6 +26,7 @@ export const RESERVED_SLUGS: readonly string[] = [
   "logout",
   "onboarding",
   "operacion",
+  "privacidad",
   "ready",
   "register",
   "registro",
