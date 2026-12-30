@@ -16,6 +16,9 @@ export type Summary = S["SummaryResponse"];
 export type StampedJobs = S["StampedJobsResponse"];
 export type GrantReward = S["GrantRewardBody"];
 export type AssignCustomer = S["AssignCustomerBody"];
+export type Raffle = S["RaffleResponse"];
+export type RaffleCreate = S["RaffleCreateBody"];
+export type Participant = S["ParticipantResponse"];
 
 type Query<K extends keyof operations> = NonNullable<operations[K]["parameters"]["query"]>;
 export type CustomerFilter = NonNullable<

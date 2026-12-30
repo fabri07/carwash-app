@@ -6,7 +6,7 @@ movimientos son append-only y el avance es su suma.
 """
 
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from datetime import date, timedelta
 from zoneinfo import ZoneInfo
 
@@ -19,6 +19,7 @@ from app.domain.enums import (
     EarnType,
     JobStatus,
     LoyaltyEntrySource,
+    PaymentKind,
     RewardKind,
     RewardOrigin,
     RewardStatus,
@@ -421,39 +422,63 @@ class LoyaltyLedger(ServiceBase):
 
     async def _job_facts(self, job: Job) -> tuple[int, int, list[Item], uuid.UUID | None]:
         """(total acordado, saldo, servicios, servicio regalado por un premio)."""
-        total = total_agreed(
-            job.base_price_cents,
-            job.surcharge_cents,
-            job.discount_cents,
-            job.reward_discount_cents,
-        )
-        payments = await self._session.scalars(
-            select(Payment).where(
-                Payment.tenant_id == self._tenant_id,
-                Payment.job_id == job.id,
-                Payment.voided_at.is_(None),
-                Payment.kind.in_(SERVICE_PAYMENT_KINDS),
+        return (await self._jobs_facts([job]))[job.id]
+
+    async def _jobs_facts(
+        self, jobs: Sequence[Job]
+    ) -> dict[uuid.UUID, tuple[int, int, list[Item], uuid.UUID | None]]:
+        """`_job_facts` de muchos trabajos, sin consultar uno por uno."""
+        paid: dict[uuid.UUID, list[tuple[PaymentKind, int, bool]]] = {}
+        items: dict[uuid.UUID, list[Item]] = {}
+        freed: dict[uuid.UUID, uuid.UUID | None] = {}
+        ids = [job.id for job in jobs]
+        # En tandas: Postgres admite un número limitado de parámetros por consulta.
+        for start in range(0, len(ids), 5000):
+            chunk = ids[start : start + 5000]
+            payments = await self._session.scalars(
+                select(Payment).where(
+                    Payment.tenant_id == self._tenant_id,
+                    Payment.job_id.in_(chunk),
+                    Payment.voided_at.is_(None),
+                    Payment.kind.in_(SERVICE_PAYMENT_KINDS),
+                )
             )
-        )
-        balance = balance_due(total, [(p.kind, p.amount_cents, False) for p in payments.all()])
-        rows = await self._session.scalars(
-            select(JobItem).where(
-                JobItem.tenant_id == self._tenant_id,
-                JobItem.job_id == job.id,
-                JobItem.voided_at.is_(None),
+            for p in payments.all():
+                assert p.job_id is not None  # se filtró por `job_id`
+                paid.setdefault(p.job_id, []).append((p.kind, p.amount_cents, False))
+            rows = await self._session.scalars(
+                select(JobItem).where(
+                    JobItem.tenant_id == self._tenant_id,
+                    JobItem.job_id.in_(chunk),
+                    JobItem.voided_at.is_(None),
+                )
             )
-        )
-        items = [Item(i.service_id, i.price_cents) for i in rows.all()]
-        freed = await self._session.scalar(
-            select(Reward.reward_service_id).where(
-                Reward.tenant_id == self._tenant_id,
-                Reward.job_id == job.id,
-                Reward.voided_at.is_(None),
-                Reward.status == RewardStatus.CANJEADO,
-                Reward.kind == RewardKind.SERVICIO_GRATIS,
+            for i in rows.all():
+                items.setdefault(i.job_id, []).append(Item(i.service_id, i.price_cents))
+            gifts = await self._session.execute(
+                select(Reward.job_id, Reward.reward_service_id).where(
+                    Reward.tenant_id == self._tenant_id,
+                    Reward.job_id.in_(chunk),
+                    Reward.voided_at.is_(None),
+                    Reward.status == RewardStatus.CANJEADO,
+                    Reward.kind == RewardKind.SERVICIO_GRATIS,
+                )
             )
-        )
-        return total, balance, items, freed
+            for job_id, service in gifts.all():
+                assert job_id is not None  # se filtró por `job_id`
+                freed[job_id] = service
+
+        facts = {}
+        for job in jobs:
+            total = total_agreed(
+                job.base_price_cents,
+                job.surcharge_cents,
+                job.discount_cents,
+                job.reward_discount_cents,
+            )
+            balance = balance_due(total, paid.get(job.id, []))
+            facts[job.id] = (total, balance, items.get(job.id, []), freed.get(job.id))
+        return facts
 
     async def sync(self, job: Job) -> None:
         current = await self._job_entries(job.id)

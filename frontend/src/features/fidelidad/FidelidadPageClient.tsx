@@ -11,13 +11,14 @@ import { useCan, useIsOwner, usePermissionsLoaded } from "@/hooks/usePermission"
 import { todayInZone } from "@/lib/period";
 import { CustomersTab, type CustomersPreset } from "./CustomersTab";
 import { PromosTab } from "./PromosTab";
+import { RafflesTab } from "./RafflesTab";
 import { RewardsTab, type RewardsPreset } from "./RewardsTab";
 import { SummaryTab } from "./SummaryTab";
 import type { Range } from "./service";
 
 /**
  * `/fidelidad` (FASE-7C-CONTRATO §7). El tablero pide `REPORTES_VER`; clientes y premios,
- * `CLIENTES_VER`; las promos son del dueño. Ocultar no es autorizar: el servidor decide igual.
+ * `CLIENTES_VER`; las promos y los sorteos son del dueño. Ocultar no es autorizar: el servidor decide igual.
  */
 export function FidelidadPageClient() {
   const can = useCan();
@@ -74,6 +75,7 @@ function Fidelidad({ report, named, owner }: { report: boolean; named: boolean; 
         <TabsList className="h-auto flex-wrap justify-start">
           {report && <TabsTrigger value="resumen">Resumen</TabsTrigger>}
           {owner && <TabsTrigger value="promos">Promos</TabsTrigger>}
+          {owner && <TabsTrigger value="sorteos">Sorteos</TabsTrigger>}
           {named && <TabsTrigger value="clientes">Clientes</TabsTrigger>}
           {named && <TabsTrigger value="premios">Premios</TabsTrigger>}
         </TabsList>
@@ -96,6 +98,11 @@ function Fidelidad({ report, named, owner }: { report: boolean; named: boolean; 
         {owner && (
           <TabsContent value="promos">
             <PromosTab />
+          </TabsContent>
+        )}
+        {owner && (
+          <TabsContent value="sorteos">
+            <RafflesTab today={today} />
           </TabsContent>
         )}
         {named && (

@@ -257,3 +257,72 @@ class Reward(TenantScopedModel):
     #: Motivo del regalo a mano.
     reason: Mapped[str | None] = mapped_column(Text, nullable=True)
     actor_user_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
+
+
+class Raffle(TenantScopedModel):
+    """Un sorteo (§1.5). No se edita; antes de sortear se puede anular."""
+
+    __tablename__ = "raffles"
+    __table_args__ = voidable_table_args(
+        parent_key(),
+        tenant_fk("reward_service_id", "services"),
+        tenant_fk("winner_customer_id", "customers"),
+        tenant_fk("reward_id", "rewards"),
+        tenant_fk("actor_user_id", "users"),
+        tenant_index("raffles", "reward_service_id"),
+        tenant_index("raffles", "winner_customer_id"),
+        tenant_index("raffles", "reward_id"),
+        tenant_index("raffles", "actor_user_id"),
+        check(f"length(name) BETWEEN 1 AND {PROMO_NAME_MAX}", "nombre_largo"),
+        check("date_from <= date_to", "periodo_ordenado"),
+        check("min_visits > 0", "visitas_positivas"),
+        check("reward_days IS NULL OR reward_days > 0", "vence_premio_positivo"),
+        check(REWARD_VALUE_SQL, "premio_coherente"),
+        check(
+            "(drawn_at IS NULL) = (winner_customer_id IS NULL) "
+            "AND (drawn_at IS NULL) = (reward_id IS NULL)",
+            "sorteo_coherente",
+        ),
+    )
+
+    name: Mapped[str] = mapped_column(Text, nullable=False)
+    #: Días del negocio, los dos inclusive.
+    date_from: Mapped[date] = mapped_column(Date, nullable=False)
+    date_to: Mapped[date] = mapped_column(Date, nullable=False)
+    min_visits: Mapped[int] = mapped_column(Integer, nullable=False)
+    reward_days: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    reward_kind: Mapped[RewardKind] = mapped_column(
+        pg_enum(RewardKind, REWARD_KIND_ENUM), nullable=False
+    )
+    reward_value: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    reward_service_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
+    reward_text: Mapped[str | None] = mapped_column(Text, nullable=True)
+    drawn_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    winner_customer_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
+    reward_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
+    actor_user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
+
+
+class RaffleEntry(Base, UUIDPrimaryKeyMixin, TenantMixin):
+    """Quién participó, escrito al sortear. Append-only."""
+
+    __tablename__ = "raffle_entries"
+    __table_args__ = (
+        parent_key(),
+        tenant_fk("raffle_id", "raffles"),
+        tenant_fk("customer_id", "customers"),
+        tenant_index("raffle_entries", "raffle_id"),
+        tenant_index("raffle_entries", "customer_id"),
+        UniqueConstraint("tenant_id", "raffle_id", "customer_id"),
+        check("visits > 0", "visitas_positivas"),
+    )
+
+    raffle_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
+    customer_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
+    visits: Mapped[int] = mapped_column(Integer, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=lambda: datetime.now(UTC),
+        server_default=func.now(),
+    )

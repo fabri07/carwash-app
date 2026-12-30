@@ -16,6 +16,7 @@ from app.application.services.loyalty_reports import (
     StampedJob,
 )
 from app.application.services.loyalty_service import CardView, CustomerLoyalty, PromoRule
+from app.application.services.raffle_service import Participant, RaffleLine
 from app.domain.enums import EarnType, RewardKind, RewardOrigin, RewardStatus
 from app.persistence.models.loyalty import (
     PROMO_NAME_MAX,
@@ -140,6 +141,20 @@ class AssignCustomerBody(OccurredBody):
         if (self.customer_id is None) != written:
             raise ValueError("send either customer_id or name/phone")
         return self
+
+
+class RaffleCreateBody(_Body):
+    name: PromoName
+    #: Días del negocio, los dos inclusive.
+    date_from: dt.date
+    date_to: dt.date
+    min_visits: Annotated[int, Field(gt=0, le=9999)]
+    reward_days: Days | None = None
+    reward_kind: RewardKind
+    #: Puntos básicos (`PORCENTAJE`) o centavos (`MONTO`).
+    reward_value: Positive | None = None
+    reward_service_id: uuid.UUID | None = None
+    reward_text: RewardText | None = None
 
 
 # ── Respuestas ───────────────────────────────────────────────────────────────
@@ -304,3 +319,37 @@ class StampedJobResponse(CamelModel):
 class StampedJobsResponse(PaginatedResponse[StampedJobResponse]):
     #: La suma de **toda** la lista, no solo de la página.
     total_cents: int
+
+
+class RaffleResponse(CamelModel):
+    id: uuid.UUID
+    name: str
+    date_from: dt.date
+    date_to: dt.date
+    min_visits: int
+    reward_days: int | None
+    reward_kind: RewardKind
+    reward_value: int | None
+    reward_service_id: uuid.UUID | None
+    reward_text: str | None
+    drawn_at: dt.datetime | None
+    winner_name: str | None = None
+    #: El código del premio que se llevó el ganador.
+    reward_code: str | None = None
+
+    @classmethod
+    def of(cls, line: RaffleLine) -> "RaffleResponse":
+        return cls.model_validate(line.raffle).model_copy(
+            update={"winner_name": line.winner_name, "reward_code": line.reward_code}
+        )
+
+
+class ParticipantResponse(CamelModel):
+    customer_id: uuid.UUID
+    name: str
+    #: Visitas pagas del período.
+    visits: int
+
+    @classmethod
+    def of(cls, participant: Participant) -> "ParticipantResponse":
+        return cls.model_validate(participant)

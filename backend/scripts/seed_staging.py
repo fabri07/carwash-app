@@ -79,6 +79,7 @@ from app.application.services.onboarding_service import (  # noqa: E402
     OnboardingIncompleteError,
     OnboardingService,
 )
+from app.application.services.raffle_service import RaffleService  # noqa: E402
 from app.application.services.service_catalog_service import (  # noqa: E402
     RuleInput,
     ServiceCatalogService,
@@ -697,6 +698,22 @@ async def _seed_domain(
         value=1_000,
         reason="Cumpleaños (demo)",
     )
+
+    # 9. F7C · un sorteo ya hecho, entre los que pagaron algo desde la fecha base del seed. Las
+    # fechas van en el día **del negocio**, y el rango no pasa del año que admite un sorteo.
+    sorteos = RaffleService(session, tenant_id, owner_id)
+    ahora = datetime.now(UTC)
+    desde = await sorteos.local_day(BASE)
+    sorteo = await sorteos.create(
+        name="Sorteo (demo)",
+        date_from=desde,
+        date_to=min(await sorteos.local_day(ahora), desde + timedelta(days=364)),
+        min_visits=1,
+        kind=RewardKind.TEXTO,
+        text="Un aromatizante",
+    )
+    # Con «mañana» el período ya cerró y entran los trabajos cargados hoy.
+    await sorteos.draw(sorteo.id, now=ahora + timedelta(days=1))
     return True
 
 
