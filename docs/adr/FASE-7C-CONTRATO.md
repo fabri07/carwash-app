@@ -234,6 +234,27 @@ Cada número abre la lista que lo forma, y la lista tiene que dar el mismo núme
 - **Imagen de la tarjeta:** PNG generado en el servidor y subido a Meta al enviar; no queda en una URL
   pública.
 
+**Enmienda 2026-12-30 (7C.4): conectar con un botón.** Reemplaza a lo de arriba donde difiera.
+
+- **Conexión:** Embedded Signup de Meta. Hay **una** app de Meta, de la plataforma: `META_APP_ID`,
+  `META_APP_SECRET`, `META_CONFIG_ID` y `META_VERIFY_TOKEN` van por ambiente. El negocio toca «Conectar
+  WhatsApp» y no pega ningún dato; por negocio se guarda el token cifrado y los ids de su cuenta. Sin
+  las variables de Meta o la clave de cifrado, conectar es 503.
+- **Endpoints:** `GET /whatsapp/account` y `POST /whatsapp/account/{connect,disconnect,refresh}` (dueño;
+  reemplazan a `PUT /whatsapp/account`).
+- **Webhook:** único, `GET/POST /v1/webhooks/whatsapp`, firmado con el app secret de la plataforma; el
+  negocio sale de `waba_id`. (`/public/whatsapp` chocaba con `/public/{slug}`.)
+- **Plantillas:** las crea la app (`carwash_tarjeta`, `carwash_premio`, `es_AR`). La de campaña queda
+  para 7C.5.
+- **Aviso de tarjeta:** con el **primer sello** de una tarjeta que queda abierta; como mucho uno por
+  movimiento. La tarjeta que nace completa avisa solo el premio.
+- **Reintentos:** además de 429, 5xx y error de conexión, se reintenta ante los códigos de límite de Meta
+  (4, 80007, 130429, 131048, 131056, 131064), que pueden llegar con 400.
+- **Consentimiento:** queda atado al teléfono con el que se dio; si cambia, no vale. Turnero y recepción
+  solo otorgan y **no revierten una baja**; la revierte solo la ficha.
+- **Token vencido** (190): los avisos esperan y la pantalla pide volver a conectar; a los 7 días se
+  cancelan.
+
 ---
 
 ## 6. Campañas (PR 7C.5)
