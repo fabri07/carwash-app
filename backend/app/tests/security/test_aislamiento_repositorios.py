@@ -562,6 +562,16 @@ async def _caja_deuda_total(repo: Any, a: "Lavadero", t: uuid.UUID) -> list[Any]
     return _solo_id(totales.count, a.ids["jobs"])
 
 
+async def _caja_deudores(repo: Any, a: "Lavadero", t: uuid.UUID) -> list[Any]:
+    await _terminar_job_de_a(repo, a)
+    # La mora empieza cuando el auto se retira.
+    await repo._session.execute(
+        update(Job).where(Job.id == a.ids["jobs"]).values(status=JobStatus.RETIRADO)
+    )
+    cliente = a.ids["customers"]
+    return [SimpleNamespace(id=cliente)] if cliente in await repo.debtor_ids(t) else []
+
+
 async def _caja_cierres_del_dia(repo: Any, a: "Lavadero", t: uuid.UUID) -> list[Any]:
     filas = await repo.closings_of(t, INICIO_TURNO.date())
     return [c for c in filas if c.id == a.ids["cash_closings"]]
@@ -754,6 +764,7 @@ CASOS_PROPIOS: dict[tuple[str, str], Caso] = {
     ("CashRepository", "invoiced"): _caja_facturado,
     ("CashRepository", "debts"): _caja_deudas,
     ("CashRepository", "debt_totals"): _caja_deuda_total,
+    ("CashRepository", "debtor_ids"): _caja_deudores,
     ("CashRepository", "closings_of"): _caja_cierres_del_dia,
     ("CashRepository", "any_closing"): _caja_algun_cierre,
     ("CashRepository", "closing_by_key"): lambda r, a, t: r.closing_by_key(

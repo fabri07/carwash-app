@@ -21,6 +21,7 @@ from app.domain.exceptions import GuardFailedError
 from app.domain.loyalty import qualifying_paid
 from app.domain.void import VoidReason
 from app.persistence.models import Customer, Job, Raffle, RaffleEntry, Reward, Tenant
+from app.persistence.repositories.cash import CashRepository
 from app.utils.datetime_utils import utcnow
 
 
@@ -111,7 +112,10 @@ class RaffleService(LoyaltyService):
         return [RaffleLine(raffle, winner, code) for raffle, winner, code in rows.all()]
 
     async def _eligible(self, raffle: Raffle) -> list[Participant]:
-        """Visitas pagas: cobrado, sin deuda, con cliente y con plata (§1.1 puntos 1, 2 y 4)."""
+        """Visitas pagas: cobrado, con cliente y con plata (§1.1 puntos 1, 2 y 4).
+
+        Quien está en mora, por un trabajo de este período o de antes, queda afuera (§1.5).
+        """
         tenant = await self._session.get(Tenant, self._tenant_id)
         assert tenant is not None  # el del token
         start, end = LocalRange(raffle.date_from, end_day=raffle.date_to).instants(
@@ -134,11 +138,12 @@ class RaffleService(LoyaltyService):
         )
         visits: dict[uuid.UUID, int] = {}
         names: dict[uuid.UUID, str] = {}
-        candidates = rows.all()
+        debtors = await CashRepository(self._session).debtor_ids(self._tenant_id)
+        candidates = [(job, name) for job, name in rows.all() if job.customer_id not in debtors]
         facts = await self._jobs_facts([job for job, _ in candidates])
         for job, name in candidates:
-            total, balance, items, freed = facts[job.id]
-            if balance <= 0 and qualifying_paid(total, items, scope=frozenset(), freed=freed) > 0:
+            total, _, items, freed = facts[job.id]
+            if qualifying_paid(total, items, scope=frozenset(), freed=freed) > 0:
                 assert job.customer_id is not None  # lo garantiza el JOIN
                 visits[job.customer_id] = visits.get(job.customer_id, 0) + 1
                 names[job.customer_id] = name

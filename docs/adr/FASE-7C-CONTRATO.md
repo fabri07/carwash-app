@@ -116,6 +116,11 @@ puede vencer a los N días del sorteo. Un sorteo no se edita: antes de sortear s
 (`DESACTIVADO`, `POST /loyalty/raffles/{id}/delete`); después, no. Anular un cobro más tarde no cambia los
 participantes guardados ni el ganador. Todo es del dueño.
 
+**Enmienda 2026-12-30 (T4 de la 7C.3):** quien está en mora no participa, aunque haya juntado las
+visitas con trabajos pagos. «Mora» es la de Caja: un trabajo retirado sin pagar, o cobrado al que le
+anularon el cobro, de cualquier fecha. Un auto terminado que todavía no se retiró no excluye. Se mira
+al listar y al sortear; una deuda posterior no cambia un sorteo ya hecho.
+
 ---
 
 ## 2. Base de datos
