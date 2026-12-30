@@ -22,6 +22,7 @@ from app.api.v1 import (
     settings,
     staff,
     vehicles_catalog,
+    webhooks,
     whatsapp,
 )
 
@@ -63,6 +64,7 @@ api_router.include_router(loyalty.router, prefix="/loyalty", tags=["Fidelidad"])
 api_router.include_router(loyalty.customers, prefix="/customers", tags=["Fidelidad"])
 api_router.include_router(whatsapp.router, prefix="/whatsapp", tags=["WhatsApp"])
 api_router.include_router(whatsapp.notifications, prefix="/notifications", tags=["WhatsApp"])
+api_router.include_router(webhooks.router, prefix="/webhooks", tags=["Webhooks"])
 api_router.include_router(cash.router, prefix="/cash", tags=["Caja"])
 api_router.include_router(costs.result, prefix="/cash", tags=["Costos"])
 api_router.include_router(costs.expenses, prefix="/expenses", tags=["Costos"])

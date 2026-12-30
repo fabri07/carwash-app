@@ -56,6 +56,7 @@ SIN_AUTORIZACION_PERMITIDAS: dict[str, str] = {
     "/v1/public/{slug}/bookings": "público: reservar",
     "/v1/public/{slug}/bookings/lookup": "público: código + WhatsApp (D5-8)",
     "/v1/public/{slug}/bookings/cancel": "público: código + WhatsApp (D5-8)",
+    "/v1/webhooks/whatsapp": "Meta: se autentica con la firma del cuerpo (7C.4)",
     "/v1/debug/boom": "solo fuera de producción; levanta un error sin tocar datos (A13)",
 }
 

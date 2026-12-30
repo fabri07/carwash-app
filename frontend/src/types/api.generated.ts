@@ -2607,6 +2607,30 @@ export interface paths {
         patch: operations["update_vehicle_v1_vehicles__id__patch"];
         trace?: never;
     };
+    "/v1/webhooks/whatsapp": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Verify
+         * @description Meta lo llama una vez, al configurar la dirección.
+         */
+        get: operations["verify_v1_webhooks_whatsapp_get"];
+        put?: never;
+        /**
+         * Receive
+         * @description La firma se verifica sobre el cuerpo crudo, antes de leerlo o tocar la base.
+         */
+        post: operations["receive_v1_webhooks_whatsapp_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/whatsapp/account": {
         parameters: {
             query?: never;
@@ -5507,6 +5531,14 @@ export interface components {
              * @default false
              */
             whatsapp_consent: boolean;
+        };
+        /** Received */
+        Received: {
+            /**
+             * Status
+             * @default ok
+             */
+            status: string;
         };
         /** RefundBody */
         RefundBody: {
@@ -18485,6 +18517,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    verify_v1_webhooks_whatsapp_get: {
+        parameters: {
+            query?: {
+                "hub.mode"?: string;
+                "hub.verify_token"?: string;
+                "hub.challenge"?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    receive_v1_webhooks_whatsapp_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Received"];
                 };
             };
         };

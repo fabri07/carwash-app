@@ -36,6 +36,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.api.body_limit import BodyLimitMiddleware
 from app.api.rate_limit import limiter
+from app.api.v1.webhooks import MAX_WEBHOOK_BODY_BYTES
 from app.application.services.branding_service import MAX_UPLOAD_BODY_BYTES
 from app.bootstrap import shutdown, startup
 from app.config.settings import get_settings
@@ -193,6 +194,9 @@ def create_app() -> FastAPI:
     # Por dentro del CORS (se registra antes): el 413 sale con sus cabeceras.
     app.add_middleware(
         BodyLimitMiddleware, prefixes=("/v1/branding/",), max_bytes=MAX_UPLOAD_BODY_BYTES
+    )
+    app.add_middleware(
+        BodyLimitMiddleware, prefixes=("/v1/webhooks/",), max_bytes=MAX_WEBHOOK_BODY_BYTES
     )
 
     # ── CSRF: Origin en métodos mutadores (ADR-0009) ─────────────────────────
