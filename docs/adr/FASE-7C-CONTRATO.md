@@ -110,6 +110,12 @@ Nombre, `from`, `to`, mínimo de visitas y premio. Visita = trabajo que cumple l
 (sin promo). Una chance por cliente. Se sortea solo después de `to`, **una vez** (`secrets.choice`);
 se guardan los participantes y el ganador, que recibe un premio. Sin participantes: 422.
 
+**Enmienda 2026-12-29 (7C.3):** el día que se sortea tiene que ser posterior a `to`, en hora del negocio.
+La visita cuenta si `arrived_at` cae entre `from` y `to`; los clientes eliminados no participan. El premio
+puede vencer a los N días del sorteo. Un sorteo no se edita: antes de sortear se puede eliminar
+(`DESACTIVADO`, `POST /loyalty/raffles/{id}/delete`); después, no. Anular un cobro más tarde no cambia los
+participantes guardados ni el ganador. Todo es del dueño.
+
 ---
 
 ## 2. Base de datos
@@ -171,7 +177,7 @@ ajeno 404; permiso faltante 403. Colecciones paginadas (ADR-0006).
 | `POST /jobs/{id}/customer` (asignar o crear; cambiar uno ya puesto: dueño con motivo) | `JOBS_OPERAR` | 7C.1 |
 | `GET /loyalty/summary?promo_id=&from=&to=` | `REPORTES_VER` | 7C.1 |
 | `GET /loyalty/summary/jobs?promo_id=&from=&to=` | `REPORTES_VER` y `CLIENTES_VER` (lleva nombres) | 7C.1 |
-| `GET/POST /loyalty/raffles`, `GET …/{id}/entries`, `POST …/{id}/draw` | dueño | 7C.3 |
+| `GET/POST /loyalty/raffles`, `GET …/{id}/entries`, `POST …/{id}/{draw,delete}` | dueño | 7C.3 |
 | `GET/PUT /whatsapp/account`, `GET /notifications`, `POST /notifications/{id}/retry`, `PUT /customers/{id}/consent` | dueño; consentimiento `CLIENTES_EDITAR` | 7C.4 |
 | `GET /loyalty/cards/{id}/image.png` | `CLIENTES_VER` | 7C.4 |
 | `GET/POST /public/whatsapp/{webhook_key}` | firma de Meta | 7C.4 |

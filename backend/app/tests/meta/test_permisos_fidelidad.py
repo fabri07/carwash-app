@@ -40,6 +40,11 @@ ESPERADO = {
     ("POST", "/v1/jobs/{id}/reward"): CAJA,
     ("POST", "/v1/jobs/{id}/reward/remove"): CAJA,
     ("POST", "/v1/jobs/{id}/customer"): OPERAR,
+    ("GET", "/v1/loyalty/raffles"): DUENO,
+    ("POST", "/v1/loyalty/raffles"): DUENO,
+    ("GET", "/v1/loyalty/raffles/{id}/entries"): DUENO,
+    ("POST", "/v1/loyalty/raffles/{id}/draw"): DUENO,
+    ("POST", "/v1/loyalty/raffles/{id}/delete"): DUENO,
     ("GET", "/v1/loyalty/summary"): RESUMEN,
     ("GET", "/v1/loyalty/summary/jobs"): _permiso(Permission.REPORTES_VER, Permission.CLIENTES_VER),
 }
@@ -78,6 +83,8 @@ def test_toda_alta_o_accion_que_suma_exige_idempotency_key() -> None:
         ("POST", "/v1/jobs/{id}/reward"),
         ("POST", "/v1/jobs/{id}/reward/remove"),
         ("POST", "/v1/jobs/{id}/customer"),
+        ("POST", "/v1/loyalty/raffles"),
+        ("POST", "/v1/loyalty/raffles/{id}/draw"),
     ):
         cabeceras = {h.alias: h for h in _rutas()[clave].dependant.header_params}
         assert cabeceras["Idempotency-Key"].field_info.is_required(), clave

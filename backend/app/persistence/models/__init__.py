@@ -28,6 +28,8 @@ from app.persistence.models.loyalty import (
     LoyaltyPromo,
     LoyaltyPromoPeriod,
     LoyaltyPromoVersion,
+    Raffle,
+    RaffleEntry,
     Reward,
 )
 from app.persistence.models.money import CashClosing, CashMovement, Payment
@@ -69,6 +71,8 @@ __all__ = [
     "PaymentMethod",
     "PermissionProfile",
     "Quote",
+    "Raffle",
+    "RaffleEntry",
     "Resource",
     "Reward",
     "ScheduleBlock",

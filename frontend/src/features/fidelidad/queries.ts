@@ -7,7 +7,9 @@ import {
   getStampedJobs,
   getSummary,
   listLoyaltyCustomers,
+  listParticipants,
   listPromos,
+  listRaffles,
   listRewards,
   type Range,
 } from "./service";
@@ -66,6 +68,22 @@ export function useCustomerLoyalty(customerId: string | null) {
     queryKey: fidelidadKeys.list("card", customerId),
     queryFn: () => getCustomerLoyalty(customerId as string),
     enabled: customerId !== null,
+  });
+}
+
+export function useRaffles(offset: number) {
+  return useQuery({
+    queryKey: fidelidadKeys.list("raffles", { offset }),
+    queryFn: () => listRaffles({ offset, limit: PAGE_SIZE }),
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useParticipants(raffleId: string, offset: number) {
+  return useQuery({
+    queryKey: fidelidadKeys.list("participants", { raffleId, offset }),
+    queryFn: () => listParticipants(raffleId, { offset, limit: PAGE_SIZE }),
+    placeholderData: keepPreviousData,
   });
 }
 

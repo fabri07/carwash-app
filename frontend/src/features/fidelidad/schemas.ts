@@ -1,7 +1,15 @@
 import { z } from "zod";
 
 import { bpsToInput, inputToBps } from "@/lib/percent";
-import type { GrantReward, Promo, PromoCreate, PromoPatch, RewardKind, Rule } from "./types";
+import type {
+  GrantReward,
+  Promo,
+  PromoCreate,
+  PromoPatch,
+  RaffleCreate,
+  RewardKind,
+  Rule,
+} from "./types";
 
 /** Un premio se describe igual en la regla de una promo y en un regalo a mano. */
 const rewardShape = {
@@ -166,5 +174,68 @@ export function toGrant(v: GrantInput): GrantReward {
     ...rewardValue(v),
     expires_on: v.expires_on || null,
     reason: v.reason.trim(),
+  };
+}
+
+export const raffleSchema = z
+  .object({
+    name: z.string().trim().min(1, "Poné un nombre").max(60, "Hasta 60 caracteres"),
+    date_from: z.string().min(1, "Elegí la fecha"),
+    date_to: z.string().min(1, "Elegí la fecha"),
+    min_visits: z
+      .string()
+      .trim()
+      .refine((v) => /^\d{1,4}$/.test(v) && +v >= 1, "Poné cuántas visitas"),
+    reward_days: days,
+    ...rewardShape,
+  })
+  .superRefine((v, ctx) => {
+    const issue = (path: "date_from" | "date_to", message: string) =>
+      ctx.addIssue({ code: "custom", path: [path], message });
+    // Los mismos topes que el backend: un año de rango, entre 2000 y 2200.
+    for (const field of ["date_from", "date_to"] as const) {
+      if (
+        v[field] &&
+        (!/^\d{4}-/.test(v[field]) || v[field] < "2000-01-01" || v[field] > "2200-12-31")
+      ) {
+        issue(field, "Revisá el año");
+      }
+    }
+    if (v.date_from && v.date_to) {
+      if (v.date_to < v.date_from) issue("date_to", "No puede ser antes del «Desde»");
+      else if ((Date.parse(v.date_to) - Date.parse(v.date_from)) / 86_400_000 >= 366) {
+        issue("date_to", "El período puede tener hasta un año");
+      }
+    }
+    checkReward(v, ctx);
+  });
+
+export type RaffleInput = z.infer<typeof raffleSchema>;
+
+export const raffleDefaults: RaffleInput = {
+  name: "",
+  date_from: "",
+  date_to: "",
+  min_visits: "",
+  reward_days: "",
+  reward_kind: "SERVICIO_GRATIS",
+  reward_percent: "",
+  reward_amount: null,
+  reward_service_id: "",
+  reward_text: "",
+};
+
+export function toRaffle(v: RaffleInput): RaffleCreate {
+  const reward = rewardValue(v);
+  return {
+    name: v.name.trim(),
+    date_from: v.date_from,
+    date_to: v.date_to,
+    min_visits: Number(v.min_visits),
+    reward_days: v.reward_days ? Number(v.reward_days) : null,
+    reward_kind: v.reward_kind,
+    reward_value: reward.value,
+    reward_service_id: reward.service_id,
+    reward_text: reward.text,
   };
 }

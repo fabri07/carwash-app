@@ -23,6 +23,7 @@ from app.application.services.loyalty_reports import (
     RewardFilter,
 )
 from app.application.services.loyalty_service import LoyaltyService
+from app.application.services.raffle_service import RaffleService
 from app.domain.errors import ErrorCode
 from app.domain.exceptions import GuardFailedError
 from app.domain.permissions import Permission
@@ -34,9 +35,12 @@ from app.schemas.loyalty import (
     DeletedPromoResponse,
     GrantRewardBody,
     LoyaltyCustomerResponse,
+    ParticipantResponse,
     PromoCreateBody,
     PromoPatchBody,
     PromoResponse,
+    RaffleCreateBody,
+    RaffleResponse,
     RewardResponse,
     StampedJobResponse,
     StampedJobsResponse,
@@ -329,6 +333,92 @@ async def void_reward(
     return RewardResponse.of(
         await guard_loyalty(_service(session, user).void_reward(id, reason=body.reason))
     )
+
+
+# ── Sorteos ──────────────────────────────────────────────────────────────────
+
+
+def _raffles(session: DbSession, user: User) -> RaffleService:
+    return RaffleService(session, user.tenant_id, user.id)
+
+
+async def _raffle(session: DbSession, user: User, raffle_id: uuid.UUID) -> RaffleResponse:
+    lines = await _raffles(session, user).list_raffles()
+    return next(RaffleResponse.of(x) for x in lines if x.raffle.id == raffle_id)
+
+
+@router.get("/raffles", response_model=PaginatedResponse[RaffleResponse], responses=RESPONSES)
+async def list_raffles(
+    user: OwnerUser, session: DbSession, page: Paginacion
+) -> PaginatedResponse[RaffleResponse]:
+    """Los sorteos (los eliminados no salen), los más nuevos primero."""
+    lines = await _raffles(session, user).list_raffles()
+    return PaginatedResponse[RaffleResponse](
+        items=[RaffleResponse.of(x) for x in lines[page.offset : page.offset + page.limit]],
+        total=len(lines),
+        limit=page.limit,
+        offset=page.offset,
+    )
+
+
+@router.post(
+    "/raffles",
+    response_model=RaffleResponse,
+    status_code=status.HTTP_201_CREATED,
+    responses=RESPONSES,
+)
+async def create_raffle(
+    body: RaffleCreateBody, user: OwnerUser, session: DbSession, idempotency_key: RequiredKey
+) -> RaffleResponse:
+    await once(session, user, idempotency_key, "loyalty.raffle.create")
+    raffle = await guard_loyalty(
+        _raffles(session, user).create(
+            name=body.name,
+            date_from=body.date_from,
+            date_to=body.date_to,
+            min_visits=body.min_visits,
+            kind=body.reward_kind,
+            value=body.reward_value,
+            service_id=body.reward_service_id,
+            text=body.reward_text,
+            reward_days=body.reward_days,
+        )
+    )
+    return await _raffle(session, user, raffle.id)
+
+
+@router.get(
+    "/raffles/{id}/entries",
+    response_model=PaginatedResponse[ParticipantResponse],
+    responses=RESPONSES,
+)
+async def raffle_entries(
+    id: uuid.UUID, user: OwnerUser, session: DbSession, page: Paginacion
+) -> PaginatedResponse[ParticipantResponse]:
+    """Antes de sortear, quiénes participarían hoy; después, los que participaron."""
+    found = await guard_loyalty(_raffles(session, user).participants(id))
+    return PaginatedResponse[ParticipantResponse](
+        items=[ParticipantResponse.of(p) for p in found[page.offset : page.offset + page.limit]],
+        total=len(found),
+        limit=page.limit,
+        offset=page.offset,
+    )
+
+
+@router.post("/raffles/{id}/draw", response_model=RaffleResponse, responses=RESPONSES)
+async def draw_raffle(
+    id: uuid.UUID, user: OwnerUser, session: DbSession, idempotency_key: RequiredKey
+) -> RaffleResponse:
+    """Sortea una sola vez, con el período terminado. El ganador recibe el premio."""
+    await once(session, user, idempotency_key, "loyalty.raffle.draw")
+    await guard_loyalty(_raffles(session, user).draw(id))
+    return await _raffle(session, user, id)
+
+
+@router.post("/raffles/{id}/delete", status_code=status.HTTP_204_NO_CONTENT, responses=RESPONSES)
+async def delete_raffle(id: uuid.UUID, user: OwnerUser, session: DbSession) -> None:
+    """Solo antes de sortear."""
+    await guard_loyalty(_raffles(session, user).delete(id))
 
 
 # ── Resumen ──────────────────────────────────────────────────────────────────

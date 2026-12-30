@@ -75,6 +75,13 @@ export async function once<T>(action: Promise<T>): Promise<T | null> {
 
 /** El backend explica las guardas en inglés: se traducen las que la persona puede resolver. */
 const GUARDS: [RegExp, string][] = [
+  [/already drawn/i, "Ese sorteo ya se hizo."],
+  [/period has not finished/i, "Todavía no terminó el período del sorteo."],
+  [/no participants/i, "No hay ningún cliente que participe."],
+  [
+    /service of the prize/i,
+    "El servicio que se regalaba fue anulado: eliminá el sorteo y creá otro.",
+  ],
   [/has expired/i, "El premio está vencido."],
   [/another customer/i, "Ese premio es de otro cliente."],
   [

@@ -433,6 +433,23 @@ RECETAS: dict[str, Receta] = {
         "redeemed_at": INICIO_TURNO,
         "actor_user_id": c["users"],
     },
+    "raffles": lambda c: {
+        "name": f"Sorteo {c.TAG}",
+        "date_from": INICIO_TURNO.date(),
+        "date_to": INICIO_TURNO.date(),
+        "min_visits": 1,
+        "reward_kind": "SERVICIO_GRATIS",
+        "reward_service_id": c["services"],
+        "drawn_at": INICIO_TURNO,
+        "winner_customer_id": c["customers"],
+        "reward_id": c["rewards"],
+        "actor_user_id": c["users"],
+    },
+    "raffle_entries": lambda c: {
+        "raffle_id": c["raffles"],
+        "customer_id": c["customers"],
+        "visits": 1,
+    },
 }
 
 

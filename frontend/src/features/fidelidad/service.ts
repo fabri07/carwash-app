@@ -8,9 +8,12 @@ import type {
   GrantReward,
   LoyaltyCustomer,
   Page,
+  Participant,
   Promo,
   PromoCreate,
   PromoPatch,
+  Raffle,
+  RaffleCreate,
   Reward,
   RewardFilter,
   StampedJobs,
@@ -126,4 +129,24 @@ export async function assignCustomer(
 ): Promise<Job> {
   const body = { ...who, occurred_at: new Date().toISOString() };
   return (await api.post<Job>(`/jobs/${jobId}/customer`, body, withKey(key))).data;
+}
+
+export async function listRaffles(params: PageParams): Promise<Page<Raffle>> {
+  return (await api.get<Page<Raffle>>("/loyalty/raffles", { params })).data;
+}
+
+export async function createRaffle(body: RaffleCreate, key: string): Promise<Raffle> {
+  return (await api.post<Raffle>("/loyalty/raffles", body, withKey(key))).data;
+}
+
+export async function listParticipants(id: string, params: PageParams): Promise<Page<Participant>> {
+  return (await api.get<Page<Participant>>(`/loyalty/raffles/${id}/entries`, { params })).data;
+}
+
+export async function drawRaffle(id: string, key: string): Promise<Raffle> {
+  return (await api.post<Raffle>(`/loyalty/raffles/${id}/draw`, undefined, withKey(key))).data;
+}
+
+export async function deleteRaffle(id: string): Promise<void> {
+  await api.post(`/loyalty/raffles/${id}/delete`);
 }

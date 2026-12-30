@@ -198,6 +198,7 @@ export function RewardsTab({ preset }: { preset: RewardsPreset }) {
               <p>
                 <span className="font-mono">{r.code}</span> · {rewardState(r)}
                 {r.transferable ? " · Vale" : ""}
+                {r.origin === "SORTEO" ? " · Sorteo" : ""}
               </p>
               <p className="text-muted-foreground">
                 {r.customer_name ?? "Sin cliente"}
