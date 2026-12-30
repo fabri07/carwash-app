@@ -16,7 +16,14 @@ from app.application.services.agenda_service import LocalRange, check_day
 from app.application.services.errors import NotFoundError
 from app.application.services.loyalty_reports import MAX_RANGE_DAYS
 from app.application.services.loyalty_service import LoyaltyService
-from app.domain.enums import JobStatus, RewardKind, RewardOrigin, RewardStatus
+from app.application.services.notifications import enqueue
+from app.domain.enums import (
+    JobStatus,
+    NotificationKind,
+    RewardKind,
+    RewardOrigin,
+    RewardStatus,
+)
 from app.domain.exceptions import GuardFailedError
 from app.domain.loyalty import qualifying_paid
 from app.domain.void import VoidReason
@@ -223,6 +230,13 @@ class RaffleService(LoyaltyService):
         raffle.winner_customer_id = winner.customer_id
         raffle.reward_id = reward.id
         await self._session.flush()
+        await enqueue(
+            self._session,
+            self._tenant_id,
+            NotificationKind.PREMIO,
+            customer_id=winner.customer_id,
+            reward_id=reward.id,
+        )
         return raffle
 
     async def delete(self, raffle_id: uuid.UUID) -> None:
