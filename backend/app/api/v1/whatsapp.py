@@ -1,22 +1,33 @@
 """WhatsApp del negocio — FASE-7C-CONTRATO §5. Todo es del dueño."""
 
+import uuid
 from collections.abc import Coroutine
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Header, status
+from fastapi import APIRouter, Depends, Header, Query, status
 
 from app.api.v1._shared import guard, once, taken
 from app.api.v1.deps import DbSession, OwnerUser
 from app.api.v1.errors import IDEMPOTENT_RESPONSES, ApiError
+from app.api.v1.pagination import Paginacion
+from app.application.services.notification_admin import NotificationAdminService
 from app.application.services.whatsapp_service import WhatsappService
 from app.config.settings import get_settings
+from app.domain.enums import NotificationStatus
 from app.domain.errors import ErrorCode
 from app.domain.exceptions import GuardFailedError
 from app.infrastructure import meta_whatsapp as meta
 from app.persistence.models.user import User
-from app.schemas.whatsapp import AccountData, ConnectBody, WhatsappAccountResponse
+from app.schemas.common import PaginatedResponse
+from app.schemas.whatsapp import (
+    AccountData,
+    ConnectBody,
+    NotificationResponse,
+    WhatsappAccountResponse,
+)
 
 router = APIRouter()
+notifications = APIRouter()
 
 RequiredKey = Annotated[str, Header(alias="Idempotency-Key", min_length=1, max_length=200)]
 
@@ -126,3 +137,34 @@ async def disconnect(
     service = _service(session, user, client)
     await _guard(service.disconnect())
     return await _account(service)
+
+
+@notifications.get("", response_model=PaginatedResponse[NotificationResponse])
+async def list_notifications(
+    user: OwnerUser,
+    session: DbSession,
+    page: Paginacion,
+    status_filter: Annotated[NotificationStatus | None, Query(alias="status")] = None,
+) -> PaginatedResponse[NotificationResponse]:
+    """Los avisos, del más nuevo al más viejo."""
+    lines, total = await NotificationAdminService(session, user.tenant_id, user.id).list(
+        status_filter, limit=page.limit, offset=page.offset
+    )
+    return PaginatedResponse[NotificationResponse](
+        items=[NotificationResponse.of(line) for line in lines],
+        total=total,
+        limit=page.limit,
+        offset=page.offset,
+    )
+
+
+@notifications.post(
+    "/{id}/retry", response_model=NotificationResponse, responses=IDEMPOTENT_RESPONSES
+)
+async def retry_notification(
+    id: uuid.UUID, user: OwnerUser, session: DbSession, idempotency_key: RequiredKey
+) -> NotificationResponse:
+    """Lo vuelve a encolar. `INCIERTO` puede llegar dos veces: la pantalla lo avisa."""
+    await once(session, user, idempotency_key, "whatsapp.notification.retry")
+    service = NotificationAdminService(session, user.tenant_id, user.id)
+    return NotificationResponse.of(await _guard(service.retry(id)))

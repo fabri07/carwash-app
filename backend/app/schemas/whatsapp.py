@@ -1,10 +1,12 @@
 """WhatsApp del negocio (FASE-7C-CONTRATO §5). Nunca sale el token, el PIN ni un id de Meta."""
 
+import uuid
 from datetime import datetime
 
 from pydantic import BaseModel, Field
 
-from app.domain.enums import NotificationKind
+from app.application.services.notification_admin import NotificationLine
+from app.domain.enums import NotificationKind, NotificationStatus
 from app.persistence.models.whatsapp import WhatsappAccount
 
 
@@ -52,3 +54,27 @@ class WhatsappAccountResponse(BaseModel):
     app_id: str | None
     config_id: str | None
     account: AccountData | None
+
+
+class NotificationResponse(BaseModel):
+    id: uuid.UUID
+    kind: NotificationKind
+    status: NotificationStatus
+    customer_id: uuid.UUID
+    customer_name: str
+    #: Código de Meta o motivo de cancelación; la pantalla lo traduce.
+    reason: str | None
+    created_at: datetime
+
+    @classmethod
+    def of(cls, line: NotificationLine) -> "NotificationResponse":
+        row = line.notification
+        return cls(
+            id=row.id,
+            kind=row.kind,
+            status=row.status,
+            customer_id=row.customer_id,
+            customer_name=line.customer_name,
+            reason=row.last_error,
+            created_at=row.created_at,
+        )
