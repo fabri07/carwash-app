@@ -43,6 +43,7 @@ from app.persistence.models.vehicle_catalog import (
     VehicleMake,
     VehicleModel,
 )
+from app.persistence.models.whatsapp import CustomerConsent, Notification, WhatsappAccount
 
 __all__ = [
     "BodyTypeSize",
@@ -53,6 +54,7 @@ __all__ = [
     "CashClosing",
     "CashMovement",
     "Customer",
+    "CustomerConsent",
     "CustomerIncidentMark",
     "CustomerVehicle",
     "Employee",
@@ -67,6 +69,7 @@ __all__ = [
     "LoyaltyPromo",
     "LoyaltyPromoPeriod",
     "LoyaltyPromoVersion",
+    "Notification",
     "Payment",
     "PaymentMethod",
     "PermissionProfile",
@@ -91,4 +94,5 @@ __all__ = [
     "VehicleModel",
     "VehicleSize",
     "Withdrawal",
+    "WhatsappAccount",
 ]

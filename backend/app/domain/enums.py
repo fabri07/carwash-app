@@ -40,6 +40,9 @@ REWARD_KIND_ENUM = "reward_kind"
 REWARD_STATUS_ENUM = "reward_status"
 REWARD_ORIGIN_ENUM = "reward_origin"
 LOYALTY_ENTRY_SOURCE_ENUM = "loyalty_entry_source"
+CONSENT_SOURCE_ENUM = "consent_source"
+NOTIFICATION_KIND_ENUM = "notification_kind"
+NOTIFICATION_STATUS_ENUM = "notification_status"
 
 
 class PricingMode(StrEnum):
@@ -277,3 +280,28 @@ class LoyaltyEntrySource(StrEnum):
     TRABAJO = "TRABAJO"
     AJUSTE = "AJUSTE"
     TRASPASO = "TRASPASO"
+
+
+class ConsentSource(StrEnum):
+    """Dónde se dio (o se sacó) el permiso de WhatsApp (FASE-7C §5). `BAJA` es la respuesta."""
+
+    TURNERO = "TURNERO"
+    RECEPCION = "RECEPCION"
+    FICHA = "FICHA"
+    BAJA = "BAJA"
+
+
+class NotificationKind(StrEnum):
+    TARJETA = "TARJETA"
+    PREMIO = "PREMIO"
+
+
+class NotificationStatus(StrEnum):
+    PENDIENTE = "PENDIENTE"
+    ENVIANDO = "ENVIANDO"
+    ENVIADO = "ENVIADO"
+    ENTREGADO = "ENTREGADO"
+    FALLIDO = "FALLIDO"
+    #: Se mandó y no se supo la respuesta: no se reintenta solo, para no duplicar.
+    INCIERTO = "INCIERTO"
+    CANCELADO = "CANCELADO"

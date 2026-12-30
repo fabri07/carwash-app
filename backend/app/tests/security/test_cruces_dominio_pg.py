@@ -38,7 +38,7 @@ pytestmark = [pytest.mark.postgres, pytest.mark.asyncio(loop_scope="session")]
 TABLAS_TENANT: dict[str, Table] = {
     t.name: t for t in Base.metadata.sorted_tables if "tenant_id" in t.c
 }
-APPEND_ONLY = {"job_events", "loyalty_entries", "raffle_entries"}
+APPEND_ONLY = {"job_events", "loyalty_entries", "raffle_entries", "customer_consents"}
 ESCRIBIBLES = sorted(set(TABLAS_TENANT) - APPEND_ONLY)
 
 #: Únicos que a propósito NO llevan `tenant_id`. Cada entrada, con su motivo.
@@ -47,6 +47,10 @@ UNICOS_GLOBALES_PERMITIDOS = {
     ("users", ("email",)),
     # F4: el empleado entra con usuario, también sin elegir lavadero (FASE-4-CONTRATO §3.1).
     ("users", ("username",)),
+    # F7C: el webhook de Meta no tiene sesión y resuelve el negocio por su cuenta; un número
+    # conectado a dos negocios cruzaría los avisos.
+    ("whatsapp_accounts", ("waba_id",)),
+    ("whatsapp_accounts", ("phone_number_id",)),
 }
 
 
@@ -204,6 +208,9 @@ async def test_la_unica_funcion_security_definer_es_el_login_y_no_devuelve_domin
             "TABLE(id uuid, tenant_id uuid, password_hash text, token_version integer, role role)"
         ),
         "public_tenant_by_slug": "uuid",
+        # F7C: webhook y worker sin sesión; solo ids de negocio.
+        "whatsapp_tenant_by_waba": "uuid",
+        "notification_pending_tenants": "SETOF uuid",
     }
 
 
@@ -512,20 +519,23 @@ async def test_copy_to_solo_exporta_lo_propio_y_copy_from_se_rechaza(pg_engine, 
                 )
 
 
+VENTANAS_DEL_DUENO = ("users", "tenant_settings", "whatsapp_accounts", "notifications")
+
+
 async def test_el_dueno_sin_contexto_no_ve_nada_salvo_la_ventana_del_login(dos_lavaderos):
     """`carwash_owner` corre las migraciones; con `FORCE` también pasa por RLS. Las excepciones
     son las políticas `FOR SELECT` que necesitan las funciones del login (`users`) y del slug
-    público (`tenant_settings`; `tenants` no está en la lista): lee, pero no modifica sin
-    contexto."""
+    público (`tenant_settings`; `tenants` no está en la lista) y las de WhatsApp
+    (`whatsapp_accounts`, `notifications`): lee, pero no modifica sin contexto."""
     _, filas_a, tenant_b, _ = dos_lavaderos
     engine = create_async_engine(owner_url().replace("postgresql://", "postgresql+asyncpg://", 1))
     try:
         async with engine.connect() as conn, conn.begin():
             for tabla in TABLAS_TENANT:
                 total = await conn.scalar(text(f"SELECT count(*) FROM {tabla}"))
-                # Las ventanas de las funciones SECURITY DEFINER: login (`users`) y slug
-                # público (`tenant_settings`, F5).
-                esperado = 2 if tabla in ("users", "tenant_settings") else 0
+                # Las ventanas de las funciones SECURITY DEFINER: login (`users`), slug
+                # público (`tenant_settings`, F5), webhook y worker de WhatsApp (F7C).
+                esperado = 2 if tabla in VENTANAS_DEL_DUENO else 0
                 assert total == esperado, f"{tabla}: el dueño sin contexto ve {total}"
         async with engine.connect() as conn, conn.begin():
             await conn.execute(text(f"SET LOCAL app.tenant_id = '{tenant_b}'"))

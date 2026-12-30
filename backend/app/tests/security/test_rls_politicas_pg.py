@@ -72,9 +72,11 @@ async def test_toda_politica_tiene_using_y_with_check(pg_admin_engine):
     # Solo SELECT, y nunca alcanzan al rol de runtime.
     otras = [p for p in politicas if p not in aislamiento]
     assert sorted((p.tablename, p.policyname, p.cmd) for p in otras) == [
+        ("notifications", "notifications_owner_worker_lookup", "SELECT"),
         ("tenant_settings", "tenant_settings_owner_public_lookup", "SELECT"),
         ("tenants", "tenants_owner_public_lookup", "SELECT"),
         ("users", "users_owner_auth_lookup", "SELECT"),
+        ("whatsapp_accounts", "whatsapp_accounts_owner_webhook_lookup", "SELECT"),
     ]
     assert all(list(p.roles) == ["carwash_owner"] for p in otras)
 

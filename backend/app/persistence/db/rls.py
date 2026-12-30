@@ -196,6 +196,75 @@ def drop_public_tenant_lookup() -> list[str]:
     ]
 
 
+WHATSAPP_TENANT_FUNCTION = "whatsapp_tenant_by_waba"
+NOTIFICATION_TENANTS_FUNCTION = "notification_pending_tenants"
+#: `(tabla, política)`: la lectura del dueño que usa cada función de la F7C.
+WHATSAPP_LOOKUP_POLICIES = (
+    ("whatsapp_accounts", "whatsapp_accounts_owner_webhook_lookup"),
+    ("notifications", "notifications_owner_worker_lookup"),
+)
+
+
+def create_whatsapp_lookups() -> list[str]:
+    """F7C (FASE-7C-CONTRATO §5): el webhook y el worker no tienen sesión. Mismo patrón que
+    `public_tenant_by_slug`: `SECURITY DEFINER` que devuelve **solo ids de negocio**.
+
+    `notification_pending_tenants` incluye a los que solo tienen filas `ENVIANDO` hace más de 10
+    minutos: hay que ir a marcarlas `INCIERTO`.
+    """
+    policies = [
+        statement
+        for table, policy in WHATSAPP_LOOKUP_POLICIES
+        for statement in (
+            f"DROP POLICY IF EXISTS {policy} ON {table}",
+            f"CREATE POLICY {policy} ON {table} FOR SELECT TO CURRENT_USER USING (true)",
+        )
+    ]
+    by_waba = WHATSAPP_TENANT_FUNCTION
+    pending = NOTIFICATION_TENANTS_FUNCTION
+    return [
+        *policies,
+        f"""
+        CREATE OR REPLACE FUNCTION {by_waba}(p_waba_id text)
+        RETURNS uuid
+        LANGUAGE sql STABLE SECURITY DEFINER
+        SET search_path = public, pg_temp
+        AS $fn$
+            SELECT a.tenant_id FROM public.whatsapp_accounts AS a
+            WHERE a.waba_id = p_waba_id AND a.voided_at IS NULL
+            LIMIT 1
+        $fn$
+        """,
+        f"""
+        CREATE OR REPLACE FUNCTION {pending}(p_now timestamptz)
+        RETURNS SETOF uuid
+        LANGUAGE sql STABLE SECURITY DEFINER
+        SET search_path = public, pg_temp
+        AS $fn$
+            SELECT DISTINCT n.tenant_id FROM public.notifications AS n
+            WHERE n.voided_at IS NULL
+              AND ((n.status = 'PENDIENTE' AND n.next_attempt_at <= p_now)
+                OR (n.status = 'ENVIANDO' AND n.locked_at < p_now - interval '10 minutes'))
+        $fn$
+        """,
+        f"REVOKE ALL ON FUNCTION {by_waba}(text) FROM PUBLIC",
+        f"REVOKE ALL ON FUNCTION {pending}(timestamptz) FROM PUBLIC",
+        _if_app_role(f"GRANT EXECUTE ON FUNCTION {by_waba}(text) TO {APP_ROLE}"),
+        _if_app_role(f"GRANT EXECUTE ON FUNCTION {pending}(timestamptz) TO {APP_ROLE}"),
+    ]
+
+
+def drop_whatsapp_lookups() -> list[str]:
+    return [
+        f"DROP FUNCTION IF EXISTS {WHATSAPP_TENANT_FUNCTION}(text)",
+        f"DROP FUNCTION IF EXISTS {NOTIFICATION_TENANTS_FUNCTION}(timestamptz)",
+        *(
+            f"DROP POLICY IF EXISTS {policy} ON {table}"
+            for table, policy in WHATSAPP_LOOKUP_POLICIES
+        ),
+    ]
+
+
 def drop_auth_lookup() -> list[str]:
     return [
         f"DROP FUNCTION IF EXISTS {AUTH_LOOKUP_FUNCTION}(text)",
