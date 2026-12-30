@@ -267,6 +267,17 @@ class CashRepository:
         ).all()
         return [DebtRow(job=r[0], paid_cents=int(r[1]), balance_cents=int(r[2])) for r in rows]
 
+    async def debtor_ids(self, tenant_id: uuid.UUID) -> set[uuid.UUID]:
+        """Clientes en mora: el "debe" de Caja sin lo que todavía no se retiró."""
+        stmt, _ = self._debts_stmt(tenant_id)
+        sub = stmt.subquery()
+        result = await self._session.scalars(
+            select(sub.c.customer_id)
+            .where(sub.c.customer_id.is_not(None), sub.c.status.in_(ARREARS_STATUSES))
+            .distinct()
+        )
+        return set(result.all())
+
     async def debt_totals(
         self, tenant_id: uuid.UUID, start: datetime, end: datetime
     ) -> "DebtTotals":

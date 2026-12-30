@@ -51,7 +51,9 @@ function Participants({ raffle }: { raffle: Raffle }) {
       )}
       {query.isLoading && <p className="text-sm text-muted-foreground">Cargando…</p>}
       {data && data.total === 0 && (
-        <p className="text-sm text-muted-foreground">Nadie llega todavía a las visitas pedidas.</p>
+        <p className="text-sm text-muted-foreground">
+          Nadie llega a las visitas pedidas sin estar en mora.
+        </p>
       )}
       {data && data.items.length > 0 && (
         <ul className="space-y-1 text-sm" aria-label="Participantes">
@@ -217,7 +219,7 @@ export function RafflesTab({ today }: { today: string }) {
                 <DialogDescription>
                   {open.raffle.drawn_at
                     ? "Los que participaron del sorteo."
-                    : "Los que participarían si se sorteara ahora."}
+                    : "Los que participarían si se sorteara ahora. Quien retiró sin pagar o tiene un cobro anulado queda afuera."}
                 </DialogDescription>
               </DialogHeader>
               <Participants raffle={open.raffle} />

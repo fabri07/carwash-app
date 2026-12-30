@@ -218,3 +218,49 @@ async def test_los_participantes_no_se_leen_trabajo_por_trabajo(lav):
         await _trabajo(lav, cuando=T + timedelta(days=dia))
     assert await _quienes(lav, sorteo.id) == [(lav.cliente, 5)]
     assert await consultas() == con_uno
+
+
+async def _retirado_sin_pagar(lav: Lavadero, *, cuando):
+    job = await _trabajo(lav, cuando=cuando, cobrar=False)
+    await lav.jobs.pick_up(job.id, idempotency_key=_k(), occurred_at=T)
+    return job
+
+
+@pytest.mark.parametrize("cuando", [T, T - timedelta(days=90)], ids=["en_periodo", "vieja"])
+async def test_quien_retiro_sin_pagar_no_participa_hasta_saldar(lav, cuando):
+    sorteo = await _sorteo(lav)
+    await _trabajo(lav)
+    impago = await _retirado_sin_pagar(lav, cuando=cuando)
+
+    assert await _quienes(lav, sorteo.id) == []
+    with pytest.raises(GuardFailedError, match="no participants"):
+        await _srv(lav).draw(sorteo.id, now=DESPUES)
+
+    await lav.jobs.record_payment(impago.id, lav.pago(await lav.jobs.balance(impago.id)))
+    assert [c for c, _ in await _quienes(lav, sorteo.id)] == [lav.cliente]
+
+
+async def test_con_un_cobro_anulado_no_participa(lav):
+    sorteo = await _sorteo(lav)
+    await _trabajo(lav)
+    job = await _trabajo(lav, cuando=T - timedelta(days=90))
+    pago = (await lav.session.scalars(select(Payment).where(Payment.job_id == job.id))).one()
+    await lav.jobs.void_payment(pago.id, reason="error", idempotency_key=_k(), occurred_at=T)
+
+    assert await _quienes(lav, sorteo.id) == []
+
+
+async def test_un_auto_terminado_que_todavia_no_pago_no_excluye(lav):
+    sorteo = await _sorteo(lav)
+    await _trabajo(lav)
+    await _trabajo(lav, cobrar=False)
+
+    assert await _quienes(lav, sorteo.id) == [(lav.cliente, 1)]
+
+
+async def test_la_deuda_de_un_trabajo_sin_cliente_no_excluye_a_nadie(lav):
+    sorteo = await _sorteo(lav)
+    await _trabajo(lav)
+    await _trabajo(lav, cliente=None, cobrar=False)
+
+    assert await _quienes(lav, sorteo.id) == [(lav.cliente, 1)]
