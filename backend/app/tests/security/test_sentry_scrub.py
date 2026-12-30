@@ -74,3 +74,11 @@ def test_texto_libre_de_los_costos_y_nombre_del_personal_se_redactan():
         "employee_name": "[Filtered]",
         "category": "Insumos",
     }
+
+
+def test_la_query_de_un_breadcrumb_http_no_viaja():
+    """El canje de Meta lleva el app secret en la query (7C.4)."""
+    crumb = {"data": {"http.query": "client_secret=abc", "url": "https://graph.facebook.com/x"}}
+    event = sentry._scrub_event({"breadcrumbs": {"values": [crumb]}}, {})
+    assert event is not None
+    assert "abc" not in str(event)

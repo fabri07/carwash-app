@@ -88,6 +88,11 @@ def _scrub_mapping(data: dict[str, Any]) -> dict[str, Any]:
     return {key: _redact_value(key, value) for key, value in data.items()}
 
 
+def _drop_http_query(data: dict[str, Any]) -> dict[str, Any]:
+    """La query de una llamada saliente puede llevar secretos (el canje de Meta)."""
+    return {k: _REDACTED if k in ("http.query", "url.query") else v for k, v in data.items()}
+
+
 def _scrub_event(event: Event, hint: Hint) -> Event | None:
     """before_send: scrubbing propio, capa aparte de `send_default_pii=False`."""
     request = event.get("request")
@@ -124,7 +129,7 @@ def _scrub_event(event: Event, hint: Hint) -> Event | None:
         for crumb in breadcrumbs.get("values") or []:
             data = crumb.get("data")
             if isinstance(data, dict):
-                crumb["data"] = _scrub_mapping(data)
+                crumb["data"] = _scrub_mapping(_drop_http_query(data))
             # Los breadcrumbs de logging traen el evento renderizado en `message`.
             message = crumb.get("message")
             if isinstance(message, str) and (
@@ -153,9 +158,7 @@ def _scrub_transaction(event: Event, hint: Hint) -> Event | None:
     for span in cast(list[dict[str, Any]], event.get("spans") or []):
         data = span.get("data")
         if isinstance(data, dict):
-            span["data"] = _scrub_mapping(
-                {k: _REDACTED if k in ("http.query", "url.query") else v for k, v in data.items()}
-            )
+            span["data"] = _scrub_mapping(_drop_http_query(data))
         description = span.get("description")
         if isinstance(description, str) and "?" in description:
             span["description"] = description.split("?", 1)[0]

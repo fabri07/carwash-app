@@ -81,6 +81,8 @@ def configure_logging() -> None:
 
     # Silence noisy third-party loggers
     logging.getLogger("uvicorn.access").setLevel(logging.WARNING)
+    # `httpx` loguea la URL entera en INFO, y la del canje de Meta lleva el app secret.
+    logging.getLogger("httpx").setLevel(logging.WARNING)
     logging.getLogger("sqlalchemy.engine").setLevel(
         logging.INFO if settings.DEBUG else logging.WARNING
     )
