@@ -78,4 +78,5 @@ async def _upsert(
         existing.attempts = 0
         existing.last_error = None
         existing.next_attempt_at = datetime.now(UTC)
+        existing.created_at = datetime.now(UTC)
     await session.flush()

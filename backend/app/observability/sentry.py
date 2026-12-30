@@ -193,7 +193,7 @@ def _traces_sampler(sampling_context: SamplingContext) -> float:
     return settings.SENTRY_TRACES_SAMPLE_RATE
 
 
-def init_sentry(service: Literal["web"]) -> None:
+def init_sentry(service: Literal["web", "worker"]) -> None:
     settings = get_settings()
 
     if not settings.SENTRY_DSN:
@@ -205,7 +205,7 @@ def init_sentry(service: Literal["web"]) -> None:
     _start_sdk(service)
 
 
-def sdk_options(service: Literal["web"]) -> dict[str, Any]:
+def sdk_options(service: Literal["web", "worker"]) -> dict[str, Any]:
     """Opciones de `sentry_sdk.init`, separadas para poder verificarlas sin DSN."""
     settings = get_settings()
     return {
@@ -225,7 +225,9 @@ def sdk_options(service: Literal["web"]) -> dict[str, Any]:
     }
 
 
-def _start_sdk(service: Literal["web"]) -> None:  # pragma: no cover  # requiere DSN real; ver A13
+def _start_sdk(
+    service: Literal["web", "worker"],
+) -> None:  # pragma: no cover  # requiere DSN real; ver A13
     # `is_initialized()` evita reinicializar/pisar el client ya activo.
     if sentry_sdk.is_initialized():
         return

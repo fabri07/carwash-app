@@ -117,6 +117,30 @@ services:
       retries: 6
       start_period: 20s
 
+  # ── Worker de avisos por WhatsApp (bajo profile) ────────────────────────────
+  # `docker compose --profile worker up worker`. Sin las variables de Meta en
+  # backend/.env queda esperando.
+  worker:
+    build:
+      context: ./backend
+      target: dev
+    restart: unless-stopped
+    command: python -m app.cli.notification_worker
+    env_file:
+      - path: ./backend/.env
+        required: false
+    volumes:
+      - ./backend:/app
+      - /app/.venv
+    depends_on:
+      backend:
+        condition: service_healthy
+    environment:
+      APP_ENV: local
+      DATABASE_URL: postgresql+asyncpg://carwash_app:${CARWASH_APP_PASSWORD:-carwash_app_test}@postgres:5432/${POSTGRES_DB:-carwash}
+    profiles:
+      - worker
+
   # ── Test runner (bajo profile: no arranca con `make dev`) ────────────────────
   # `docker compose --profile test run --rm test` — suite rápida en SQLite
   # in-memory, en la misma imagen Linux + Python 3.12 que el CI.
