@@ -250,3 +250,20 @@ async def test_errores_y_permisos(client, cookies_a, lav, db_session, tenant_a):
     ):
         r = await getattr(client, metodo)(url, cookies=cajero)
         assert r.status_code == 403, url
+
+
+async def test_la_imagen_de_la_tarjeta(client, cookies_a, cookies_b, db_session, tenant_a, lav):
+    r = await client.post("/v1/loyalty/promos", json=_promo(lav), cookies=cookies_a, headers=_k())
+    assert r.status_code == 201, r.text
+    await _cobrar(client, cookies_a, lav, await _finalizado(client, cookies_a, lav))
+    ficha = (await client.get(f"/v1/customers/{lav.cliente}/loyalty", cookies=cookies_a)).json()
+    url = f"/v1/loyalty/cards/{ficha['cards'][0]['card_id']}/image.png"
+
+    r = await client.get(url, cookies=cookies_a)
+    assert r.status_code == 200 and r.headers["content-type"] == "image/png", r.text
+    assert r.content.startswith(b"\x89PNG")
+    assert (await client.get(url, cookies=cookies_b)).status_code == 404
+    otro = f"/v1/loyalty/cards/{uuid.uuid4()}/image.png"
+    assert (await client.get(otro, cookies=cookies_a)).status_code == 404
+    sin_permiso = await _staff(db_session, tenant_a, "Operario", {Permission.JOBS_OPERAR})
+    assert (await client.get(url, cookies=sin_permiso)).status_code == 403

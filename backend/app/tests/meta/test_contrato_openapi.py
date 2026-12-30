@@ -1,5 +1,6 @@
 """ADR-0013 — el contrato es generable, completo y está al día."""
 
+from fastapi import Response
 from fastapi.routing import APIRoute
 from httpx import ASGITransport, AsyncClient
 
@@ -8,11 +9,19 @@ from app.main import create_app
 from app.tests.meta._rutas import BACKEND
 
 
+def _es_archivo(ruta: APIRoute) -> bool:
+    """Un binario no tiene modelo: tiene que declarar su tipo de contenido."""
+    return ruta.response_class is Response and "content" in ruta.responses.get(200, {})
+
+
 def test_todo_endpoint_declara_response_model():
     culpables = [
         f"{r.methods} {r.path}"
         for r in create_app().routes
-        if isinstance(r, APIRoute) and r.response_model is None and r.status_code != 204
+        if isinstance(r, APIRoute)
+        and r.response_model is None
+        and r.status_code != 204
+        and not _es_archivo(r)
     ]
     assert not culpables, f"sin response_model: {culpables}"
 
