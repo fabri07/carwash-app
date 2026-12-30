@@ -886,6 +886,27 @@ export interface paths {
         patch: operations["update_customer_v1_customers__id__patch"];
         trace?: never;
     };
+    "/v1/customers/{id}/consent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Consent */
+        get: operations["get_consent_v1_customers__id__consent_get"];
+        /**
+         * Set Consent
+         * @description La ficha: única que revierte una baja. Repetirlo no cambia nada.
+         */
+        put: operations["set_consent_v1_customers__id__consent_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/customers/{id}/jobs": {
         parameters: {
             query?: never;
@@ -2722,6 +2743,11 @@ export interface components {
             phone?: string | null;
             /** Reason */
             reason?: string | null;
+            /**
+             * Whatsapp Consent
+             * @default false
+             */
+            whatsapp_consent: boolean;
         };
         /** AvailabilityResponse */
         AvailabilityResponse: {
@@ -3367,6 +3393,28 @@ export interface components {
             /** Waba Id */
             waba_id: string;
         };
+        /** ConsentBody */
+        ConsentBody: {
+            /** Granted */
+            granted: boolean;
+        };
+        /**
+         * ConsentResponse
+         * @description El permiso vigente para el número actual del cliente.
+         */
+        ConsentResponse: {
+            /** Granted */
+            granted: boolean;
+            /** Recorded At */
+            recorded_at: string | null;
+            source: components["schemas"]["ConsentSource"] | null;
+        };
+        /**
+         * ConsentSource
+         * @description Dónde se dio (o se sacó) el permiso de WhatsApp (FASE-7C §5). `BAJA` es la respuesta.
+         * @enum {string}
+         */
+        ConsentSource: "TURNERO" | "RECEPCION" | "FICHA" | "BAJA";
         /** CustomerBrief */
         CustomerBrief: {
             /**
@@ -4098,6 +4146,11 @@ export interface components {
              * Format: uuid
              */
             vehicle_size_id: string;
+            /**
+             * Whatsapp Consent
+             * @default false
+             */
+            whatsapp_consent: boolean;
         };
         /** ManualBookingResponse */
         ManualBookingResponse: {
@@ -5087,6 +5140,11 @@ export interface components {
              * Format: uuid
              */
             vehicle_size_id: string;
+            /**
+             * Whatsapp Consent
+             * @default false
+             */
+            whatsapp_consent: boolean;
         };
         /** PublicBookingItem */
         PublicBookingItem: {
@@ -5362,6 +5420,11 @@ export interface components {
             vehicle_id?: string | null;
             /** Vehicle Size Id */
             vehicle_size_id?: string | null;
+            /**
+             * Whatsapp Consent
+             * @default false
+             */
+            whatsapp_consent: boolean;
         };
         /** RefundBody */
         RefundBody: {
@@ -5560,6 +5623,11 @@ export interface components {
              * Format: uuid
              */
             vehicle_size_id: string;
+            /**
+             * Whatsapp Consent
+             * @default false
+             */
+            whatsapp_consent: boolean;
         };
         /**
          * RewardKind
@@ -10048,6 +10116,144 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CustomerResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_consent_v1_customers__id__consent_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConsentResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_consent_v1_customers__id__consent_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConsentBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConsentResponse"];
                 };
             };
             /** @description Unauthorized */

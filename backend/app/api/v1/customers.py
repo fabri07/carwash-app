@@ -18,18 +18,22 @@ from app.api.v1._shared import guard
 from app.api.v1.deps import DbSession, require_permission
 from app.api.v1.errors import IDEMPOTENT_RESPONSES, ApiError
 from app.api.v1.pagination import Paginacion
+from app.application.services.consent_service import ConsentService
 from app.application.services.crm_service import (
     CrmService,
     InvalidPhoneInputError,
     PhoneTakenError,
     PlateTakenError,
 )
+from app.domain.enums import ConsentSource
 from app.domain.errors import ErrorCode
 from app.domain.exceptions import GuardFailedError, InvalidPlateError
 from app.domain.permissions import Permission
 from app.persistence.models.user import User
 from app.schemas.common import PaginatedResponse
 from app.schemas.crm import (
+    ConsentBody,
+    ConsentResponse,
     CustomerCreateBody,
     CustomerPatchBody,
     CustomerResponse,
@@ -284,3 +288,30 @@ async def update_vehicle(
     """Corrige patente (el `id` no cambia), catálogo, texto libre y tamaño habitual."""
     changes = body.model_dump(exclude_unset=True)
     return VehicleResponse.of(await guard_crm(_service(session, user).update_vehicle(id, changes)))
+
+
+# ── Permiso para avisar por WhatsApp (F7C) ───────────────────────────────────
+
+
+def _consent(session: DbSession, user: User) -> ConsentService:
+    return ConsentService(session, user.tenant_id, user.id)
+
+
+@router.get("/{id}/consent", response_model=ConsentResponse, responses=IDEMPOTENT_RESPONSES)
+async def get_consent(id: uuid.UUID, user: ViewerUser, session: DbSession) -> ConsentResponse:
+    service = _consent(session, user)
+    customer = await guard_crm(service.require_customer(id))
+    return ConsentResponse.of(await service.state(customer))
+
+
+@router.put("/{id}/consent", response_model=ConsentResponse, responses=IDEMPOTENT_RESPONSES)
+async def set_consent(
+    id: uuid.UUID, body: ConsentBody, user: EditorUser, session: DbSession
+) -> ConsentResponse:
+    """La ficha: única que revierte una baja. Repetirlo no cambia nada."""
+    service = _consent(session, user)
+    customer = await guard_crm(service.require_customer(id))
+    last = await service.state(customer)
+    if last is None or last.granted != body.granted or last.source == ConsentSource.BAJA:
+        await guard_crm(service.record(customer, body.granted, ConsentSource.FICHA))
+    return ConsentResponse.of(await service.state(customer))

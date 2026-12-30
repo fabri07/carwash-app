@@ -1,6 +1,7 @@
 """Lo que SQLite no puede probar de la conexión: la búsqueda entre negocios bajo RLS (7C.4)."""
 
 import uuid
+from typing import cast
 
 import pytest
 from cryptography.fernet import Fernet
@@ -8,6 +9,7 @@ from cryptography.fernet import Fernet
 from app.application.services.errors import AlreadyExistsError
 from app.application.services.whatsapp_service import WhatsappService
 from app.config.settings import get_settings
+from app.infrastructure.meta_whatsapp import MetaClient
 from app.tests.application._meta_falso import MetaFalso
 from app.tests.persistence.test_migracion_0006_pg import _tenant
 
@@ -26,7 +28,7 @@ async def test_el_numero_de_otro_negocio_se_rechaza_bajo_rls(
 
     async def conectar(tenant: uuid.UUID, meta: MetaFalso, waba_id: str) -> None:
         async with pg_session_factory() as session, session.begin():
-            servicio = WhatsappService(session, tenant, None, meta)
+            servicio = WhatsappService(session, tenant, None, cast(MetaClient, meta))
             await servicio.connect(
                 code="x", waba_id=waba_id, phone_number_id=None, coexistence=False
             )

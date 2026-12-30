@@ -26,6 +26,8 @@ ESPERADO = {
     # F7C (FASE-7C-CONTRATO §4): ver la fidelidad del cliente. Ajustar y recalcular son del dueño
     # y están en `test_permisos_fidelidad.py`.
     ("GET", "/v1/customers/{id}/loyalty"): P.CLIENTES_VER,
+    ("GET", "/v1/customers/{id}/consent"): P.CLIENTES_VER,
+    ("PUT", "/v1/customers/{id}/consent"): P.CLIENTES_EDITAR,
 }
 
 

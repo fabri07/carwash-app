@@ -27,6 +27,7 @@ from app.api.v1.errors import IDEMPOTENT_RESPONSES, ApiError, forbidden
 from app.api.v1.pagination import Paginacion
 from app.application.services._payments import PaymentInput
 from app.application.services.booking_inbox_service import BookingInboxService
+from app.application.services.consent_service import ConsentService
 from app.application.services.customer_service import CustomerService
 from app.application.services.errors import (
     BlockedError,
@@ -186,6 +187,7 @@ async def receive_job(
             customer_id=body.customer_id,
             customer_name=body.customer_name,
             customer_phone=body.customer_phone,
+            whatsapp_consent=body.whatsapp_consent,
             channel=body.channel,
             resource_id=body.resource_id,
             quote_id=body.quote_id,
@@ -445,6 +447,9 @@ async def assign_customer(
             reason=body.reason,
         )
     )
+    if body.whatsapp_consent:
+        job = await _jobs(session, user).get(id)
+        await ConsentService(session, user.tenant_id, user.id).record_from_counter(job.customer_id)
     return await _response(session, user, id)
 
 
@@ -515,6 +520,7 @@ async def retrospective(
             service_ids=body.service_ids,
             customer_name=body.customer_name,
             customer_phone=body.customer_phone,
+            whatsapp_consent=body.whatsapp_consent,
             plate=body.plate,
             channel=body.channel or Channel.CARGA_MANUAL,
             resource_id=body.resource_id,
@@ -566,6 +572,7 @@ async def create_manual_booking(
             service_ids=body.service_ids,
             customer_name=body.customer_name,
             customer_phone=body.customer_phone,
+            whatsapp_consent=body.whatsapp_consent,
             plate=body.plate,
             channel=body.channel or Channel.CARGA_MANUAL,
             notes=body.notes,

@@ -23,6 +23,7 @@ from app.application.services._base import ServiceBase, as_aware, require_instan
 from app.application.services._payments import PaymentInput
 from app.application.services.agenda_service import LocalRange, check_day
 from app.application.services.booking_service import BookingService
+from app.application.services.consent_service import ConsentService
 from app.application.services.customer_service import CustomerService, VehicleService
 from app.application.services.errors import AlreadyExistsError, NotFoundError
 from app.application.services.job_service import JobService, RetroPayment
@@ -363,6 +364,7 @@ class OperationService(ServiceBase):
         channel: Channel = Channel.CARGA_MANUAL,
         notes: str | None = None,
         deposit: ManualDeposit | None = None,
+        whatsapp_consent: bool = False,
     ) -> ManualBooking:
         """Un turno que el dueño carga a mano (fuente `AGENDA_INTERNA`, código `INT-…`).
 
@@ -392,6 +394,8 @@ class OperationService(ServiceBase):
             await self._require(PaymentMethodRepository(self._session), deposit.payment_method_id)
         customer_id = await self._customer(customer_name, customer_phone, channel, required=True)
         assert customer_id is not None
+        if whatsapp_consent:
+            await self._consent().record_from_counter(customer_id)
         vehicle_id = await self._vehicle(plate, customer_id, vehicle_size_id, anonymous=False)
         bookings = BookingService(self._session, self._tenant_id, self._actor_user_id)
         for _ in range(booking_code.MAX_CODE_ATTEMPTS):
@@ -438,6 +442,9 @@ class OperationService(ServiceBase):
         return ManualBooking(booking=booking, deposit_paid_cents=paid)
 
     # ── Cliente y auto de un ingreso ──────────────────────────────────────────
+
+    def _consent(self) -> ConsentService:
+        return ConsentService(self._session, self._tenant_id, self._actor_user_id)
 
     async def _customer(
         self, name: str | None, phone: str | None, channel: Channel, *, required: bool
@@ -490,6 +497,7 @@ class OperationService(ServiceBase):
         resource_id: uuid.UUID | None = None,
         quote_id: uuid.UUID | None = None,
         notes: str | None = None,
+        whatsapp_consent: bool = False,
     ) -> Job:
         """`JobService.receive` para la pantalla: lo mismo, pero el auto y el cliente se dan por
         patente, nombre y teléfono (no hay otro lugar donde cargarlos), así que se resuelven acá.
@@ -526,6 +534,8 @@ class OperationService(ServiceBase):
                 vehicle_id = await self._vehicle(
                     plate, customer_id, vehicle_size_id, anonymous=True
                 )
+        if replayed is None and whatsapp_consent:
+            await self._consent().record_from_counter(customer_id)
         return await jobs.receive(
             idempotency_key=key,
             arrived_at=arrived_at,
@@ -558,6 +568,7 @@ class OperationService(ServiceBase):
         resource_id: uuid.UUID | None = None,
         notes: str | None = None,
         payment: RetroPayment | None = None,
+        whatsapp_consent: bool = False,
     ) -> Job:
         """`JobService.record_retrospective` con el cliente ("sin nombre" posible) y el auto
         (patente opcional) resueltos por nombre, teléfono y patente. Un reenvío de la misma
@@ -575,6 +586,8 @@ class OperationService(ServiceBase):
                 customer_name, customer_phone, channel, required=False
             )
             vehicle_id = await self._vehicle(plate, customer_id, vehicle_size_id, anonymous=True)
+            if whatsapp_consent:
+                await self._consent().record_from_counter(customer_id)
         return await jobs.record_retrospective(
             idempotency_key=key,
             started_at=started_at,

@@ -180,6 +180,11 @@
               }
             ],
             "title": "Reason"
+          },
+          "whatsapp_consent": {
+            "default": false,
+            "title": "Whatsapp Consent",
+            "type": "boolean"
           }
         },
         "required": [
@@ -1771,6 +1776,68 @@
         ],
         "title": "ConnectBody",
         "type": "object"
+      },
+      "ConsentBody": {
+        "properties": {
+          "granted": {
+            "title": "Granted",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "granted"
+        ],
+        "title": "ConsentBody",
+        "type": "object"
+      },
+      "ConsentResponse": {
+        "description": "El permiso vigente para el número actual del cliente.",
+        "properties": {
+          "granted": {
+            "title": "Granted",
+            "type": "boolean"
+          },
+          "recorded_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recorded At"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConsentSource"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "granted",
+          "source",
+          "recorded_at"
+        ],
+        "title": "ConsentResponse",
+        "type": "object"
+      },
+      "ConsentSource": {
+        "description": "Dónde se dio (o se sacó) el permiso de WhatsApp (FASE-7C §5). `BAJA` es la respuesta.",
+        "enum": [
+          "TURNERO",
+          "RECEPCION",
+          "FICHA",
+          "BAJA"
+        ],
+        "title": "ConsentSource",
+        "type": "string"
       },
       "CustomerBrief": {
         "properties": {
@@ -4109,6 +4176,11 @@
             "format": "uuid",
             "title": "Vehicle Size Id",
             "type": "string"
+          },
+          "whatsapp_consent": {
+            "default": false,
+            "title": "Whatsapp Consent",
+            "type": "boolean"
           }
         },
         "required": [
@@ -6674,6 +6746,11 @@
             "format": "uuid",
             "title": "Vehicle Size Id",
             "type": "string"
+          },
+          "whatsapp_consent": {
+            "default": false,
+            "title": "Whatsapp Consent",
+            "type": "boolean"
           }
         },
         "required": [
@@ -7523,6 +7600,11 @@
               }
             ],
             "title": "Vehicle Size Id"
+          },
+          "whatsapp_consent": {
+            "default": false,
+            "title": "Whatsapp Consent",
+            "type": "boolean"
           }
         },
         "required": [
@@ -8033,6 +8115,11 @@
             "format": "uuid",
             "title": "Vehicle Size Id",
             "type": "string"
+          },
+          "whatsapp_consent": {
+            "default": false,
+            "title": "Whatsapp Consent",
+            "type": "boolean"
           }
         },
         "required": [
@@ -15966,6 +16053,181 @@
           }
         },
         "summary": "Update Customer",
+        "tags": [
+          "Clientes"
+        ]
+      }
+    },
+    "/v1/customers/{id}/consent": {
+      "get": {
+        "operationId": "get_consent_v1_customers__id__consent_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsentResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Consent",
+        "tags": [
+          "Clientes"
+        ]
+      },
+      "put": {
+        "description": "La ficha: única que revierte una baja. Repetirlo no cambia nada.",
+        "operationId": "set_consent_v1_customers__id__consent_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConsentBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsentResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Consent",
         "tags": [
           "Clientes"
         ]

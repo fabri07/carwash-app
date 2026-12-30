@@ -141,6 +141,8 @@ class PublicBookingCreate(_Body):
     plate: Annotated[Plate | None, BeforeValidator(_blank_to_none)] = None
     #: Tiene que ser `true` (§4.2 paso 8).
     accept_policy: bool
+    #: «Avisame por WhatsApp»: optativo y destildado por defecto.
+    whatsapp_consent: bool = False
 
 
 class PublicBookingItem(CamelModel):
