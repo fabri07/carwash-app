@@ -59,6 +59,7 @@ export function ManualBookingForm() {
       resource_id: v.resource_id,
       start_at: zonedToUtcIso(v.date, v.time, timeZone),
       channel: "CARGA_MANUAL",
+      whatsapp_consent: false, // la casilla llega en 7C.4b
       deposit:
         canCharge && v.deposit_enabled
           ? {

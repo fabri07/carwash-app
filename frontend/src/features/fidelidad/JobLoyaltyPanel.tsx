@@ -73,7 +73,11 @@ function AssignCustomer({ job, blocked, action }: { job: Job; blocked: boolean; 
   const disabled = blocked || action.busy || (changing && !reason.trim());
 
   async function send(who: { customer_id: string } | { name?: string; phone?: string }) {
-    const body = { ...who, ...(changing ? { reason: reason.trim() } : {}) };
+    const body = {
+      ...who,
+      ...(changing ? { reason: reason.trim() } : {}),
+      whatsapp_consent: false, // la casilla llega en 7C.4b
+    };
     const failed = await action.run(() =>
       assignCustomer(job.id, body, `${key}:${shortHash(JSON.stringify(body))}`),
     );

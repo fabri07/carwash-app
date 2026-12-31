@@ -307,6 +307,7 @@ async def create_booking(
                 start_at=body.start_at,
                 name=body.name,
                 phone=body.phone,
+                whatsapp_consent=body.whatsapp_consent,
                 plate=body.plate,
                 accept_policy=body.accept_policy,
             ),

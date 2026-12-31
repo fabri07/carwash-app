@@ -38,6 +38,7 @@ from app.application.services._items import (
 )
 from app.application.services.agenda_service import AgendaService, Availability
 from app.application.services.booking_service import BookingService
+from app.application.services.consent_service import ConsentService
 from app.application.services.customer_service import CustomerService, VehicleService
 from app.application.services.errors import (
     AlreadyExistsError,
@@ -52,6 +53,7 @@ from app.domain.enums import (
     BookingSource,
     BookingStatus,
     Channel,
+    ConsentSource,
     PricingMode,
     ServiceBookingMode,
 )
@@ -150,6 +152,7 @@ class PublicBookingRequest:
     phone: str
     plate: str | None = None
     accept_policy: bool = False
+    whatsapp_consent: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -331,6 +334,9 @@ class PublicBookingService(ServiceBase):
             request.phone, name=request.name, channel=Channel.TURNERO_WEB
         )
         customer = resolution.customer
+        if request.whatsapp_consent:
+            consent = ConsentService(self._session, self._tenant_id, None)
+            await consent.record(customer, True, ConsentSource.TURNERO)
         typed_name = request.name.strip()
         notes = None
         if not resolution.created and typed_name.casefold() != customer.name.casefold():

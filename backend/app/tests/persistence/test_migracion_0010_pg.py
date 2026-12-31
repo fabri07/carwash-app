@@ -62,6 +62,7 @@ def test_la_migracion_congela_lo_mismo_que_el_dominio():
         "empleados",
         "resumen",
         "fidelidad",
+        "privacidad",
     }
     assert tuple(v.value for v in ServiceBookingMode) == m.BOOKING_MODES
     assert tuple(v.value for v in list(BookingStatus)[-2:]) == m.BOOKING_STATUS_ADDED

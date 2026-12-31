@@ -30,6 +30,7 @@ ESPERADO = {
     ("POST", "/v1/loyalty/promos/{id}/deactivate"): DUENO,
     ("POST", "/v1/loyalty/promos/{id}/delete"): DUENO,
     ("GET", "/v1/loyalty/customers"): CLIENTES,
+    ("GET", "/v1/loyalty/cards/{id}/image.png"): CLIENTES,
     ("GET", "/v1/customers/{id}/loyalty"): CLIENTES,
     ("POST", "/v1/customers/{id}/loyalty/adjust"): DUENO,
     ("POST", "/v1/customers/{id}/loyalty/recalculate"): DUENO,

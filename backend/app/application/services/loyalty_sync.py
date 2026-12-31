@@ -14,11 +14,13 @@ from sqlalchemy import func, select, text
 
 from app.application.services._base import ServiceBase, as_aware
 from app.application.services.errors import NotFoundError
+from app.application.services.notifications import enqueue
 from app.domain.deposit import SERVICE_PAYMENT_KINDS, balance_due, total_agreed
 from app.domain.enums import (
     EarnType,
     JobStatus,
     LoyaltyEntrySource,
+    NotificationKind,
     PaymentKind,
     RewardKind,
     RewardOrigin,
@@ -210,6 +212,7 @@ class LoyaltyLedger(ServiceBase):
         # trabajo ya tiene cuentan, así que sincronizar de nuevo no agrega otras.
         used = await self._job_cards(job_id)
         for index, chunk in enumerate(chunks):
+            opened = False
             if index == 0 and room > 0 and current is not None:
                 card = current
                 if card.id not in used and len(used) >= MAX_CARDS_PER_MOVEMENT:
@@ -229,9 +232,20 @@ class LoyaltyLedger(ServiceBase):
                 )
                 self._session.add(card)
                 await self._session.flush()
+                opened = True
             used.add(card.id)
             await self._entry(card, chunk, source, job_id=job_id, reason=reason)
             await self._complete_if_full(card)
+            # Solo la que queda abierta: a lo sumo una por movimiento. La que nace completa
+            # avisa el premio.
+            if opened and card.completed_at is None:
+                await enqueue(
+                    self._session,
+                    self._tenant_id,
+                    NotificationKind.TARJETA,
+                    customer_id=customer_id,
+                    card_id=card.id,
+                )
 
     async def _job_cards(self, job_id: uuid.UUID | None) -> set[uuid.UUID]:
         """Las tarjetas donde el trabajo tiene sellos netos."""
@@ -308,26 +322,36 @@ class LoyaltyLedger(ServiceBase):
             previous.status = RewardStatus.DISPONIBLE
             previous.expires_on = expires_on
             await self._session.flush()
+            await self._notify_reward(card.customer_id, previous.id)
             return
-        self._session.add(
-            Reward(
-                tenant_id=self._tenant_id,
-                code=await self._new_code(),
-                customer_id=card.customer_id,
-                origin=RewardOrigin.TARJETA,
-                promo_id=card.promo_id,
-                card_id=card.id,
-                kind=version.reward_kind,
-                reward_value=version.reward_value,
-                reward_service_id=version.reward_service_id,
-                reward_text=version.reward_text,
-                service_ids=list(version.service_ids),
-                expires_on=expires_on,
-                status=RewardStatus.DISPONIBLE,
-                actor_user_id=self._actor_user_id,
-            )
+        reward = Reward(
+            tenant_id=self._tenant_id,
+            code=await self._new_code(),
+            customer_id=card.customer_id,
+            origin=RewardOrigin.TARJETA,
+            promo_id=card.promo_id,
+            card_id=card.id,
+            kind=version.reward_kind,
+            reward_value=version.reward_value,
+            reward_service_id=version.reward_service_id,
+            reward_text=version.reward_text,
+            service_ids=list(version.service_ids),
+            expires_on=expires_on,
+            status=RewardStatus.DISPONIBLE,
+            actor_user_id=self._actor_user_id,
         )
+        self._session.add(reward)
         await self._session.flush()
+        await self._notify_reward(card.customer_id, reward.id)
+
+    async def _notify_reward(self, customer_id: uuid.UUID, reward_id: uuid.UUID) -> None:
+        await enqueue(
+            self._session,
+            self._tenant_id,
+            NotificationKind.PREMIO,
+            customer_id=customer_id,
+            reward_id=reward_id,
+        )
 
     async def _remove(
         self,

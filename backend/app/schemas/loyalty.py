@@ -134,6 +134,7 @@ class AssignCustomerBody(OccurredBody):
     phone: Phone | None = None
     #: Obligatorio para cambiar un cliente ya puesto.
     reason: Why | None = None
+    whatsapp_consent: bool = False
 
     @model_validator(mode="after")
     def _who(self) -> Self:

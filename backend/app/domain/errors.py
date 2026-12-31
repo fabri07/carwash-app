@@ -23,6 +23,11 @@ class ErrorCode(StrEnum):
     IMAGE_TOO_SMALL = "IMAGE_TOO_SMALL"
     FILE_TOO_LARGE = "FILE_TOO_LARGE"
     STORAGE_UNAVAILABLE = "STORAGE_UNAVAILABLE"
+    #: Avisos por WhatsApp (7C.4): sin configurar o Meta no contesta; Meta rechazó el pedido;
+    #: el número ya está conectado en otro negocio.
+    WHATSAPP_UNAVAILABLE = "WHATSAPP_UNAVAILABLE"
+    WHATSAPP_REJECTED = "WHATSAPP_REJECTED"
+    WHATSAPP_NUMBER_TAKEN = "WHATSAPP_NUMBER_TAKEN"
     ONBOARDING_INCOMPLETE = "ONBOARDING_INCOMPLETE"
     CONFLICT = "CONFLICT"
     # Turnero público (FASE-5-CONTRATO §4.2, PR 5.2).

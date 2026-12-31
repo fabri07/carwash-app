@@ -160,6 +160,7 @@ function Flow({
           phone: values.phone,
           plate: values.plate || null,
           accept_policy: values.acceptPolicy,
+          whatsapp_consent: false, // la casilla llega en 7C.4b
         },
         key.current,
       );

@@ -430,6 +430,8 @@ class LoyaltyService(LoyaltyLedger):
         )
         self._session.add(reward)
         await self._session.flush()
+        if customer_id is not None:
+            await self._notify_reward(customer_id, reward.id)
         return reward
 
     async def void_reward(self, reward_id: uuid.UUID, *, reason: str) -> Reward:

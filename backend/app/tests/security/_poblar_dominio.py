@@ -433,6 +433,26 @@ RECETAS: dict[str, Receta] = {
         "redeemed_at": INICIO_TURNO,
         "actor_user_id": c["users"],
     },
+    "whatsapp_accounts": lambda c: {
+        "waba_id": f"waba-{c.tag}",
+        "phone_number_id": f"pn-{c.tag}",
+        "display_phone": "+54 9 11 5555-0000",
+        "verified_name": "Lavadero Demo",
+        "token_encrypted": "cifrado",
+    },
+    "customer_consents": lambda c: {
+        "customer_id": c["customers"],
+        "granted": True,
+        "phone_e164": "+5491155550000",
+        "source": "FICHA",
+        "actor_user_id": c["users"],
+    },
+    "notifications": lambda c: {
+        "customer_id": c["customers"],
+        "kind": "PREMIO",
+        "reward_id": c["rewards"],
+        "status": "PENDIENTE",
+    },
     "raffles": lambda c: {
         "name": f"Sorteo {c.TAG}",
         "date_from": INICIO_TURNO.date(),
@@ -468,6 +488,8 @@ _SET_ACOMPANANTE: dict[tuple[str, str], str] = {
     ("cash_movements", "staff_payment_id"): (
         "kind = 'PAGO_EMPLEADO', direction = 'SALIDA', payment_id = NULL, "
     ),
+    # F7C: el aviso sembrado es de premio; `tarjeta_coherente` exige cambiar el tipo entero.
+    ("notifications", "card_id"): "kind = 'TARJETA', reward_id = NULL, ",
 }
 
 

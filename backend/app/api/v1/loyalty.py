@@ -11,12 +11,13 @@ from collections.abc import Coroutine
 from datetime import date
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Header, Query, status
+from fastapi import APIRouter, Depends, Header, Query, Response, status
 
 from app.api.v1._shared import guard, once
 from app.api.v1.deps import DbSession, OwnerUser, require_permission
 from app.api.v1.errors import IDEMPOTENT_RESPONSES, ApiError
 from app.api.v1.pagination import Paginacion
+from app.application.services.card_image import card_picture
 from app.application.services.loyalty_reports import (
     CustomerFilter,
     LoyaltyReportService,
@@ -466,3 +467,14 @@ async def stamped_jobs(
         offset=page.offset,
         total_cents=result.total_cents,
     )
+
+
+@router.get(
+    "/cards/{id}/image.png",
+    response_class=Response,
+    responses=RESPONSES | {200: {"content": {"image/png": {}}}},
+)
+async def card_image(id: uuid.UUID, user: ViewerUser, session: DbSession) -> Response:
+    """La tarjeta tal como le llega al cliente."""
+    png = await guard(card_picture(session, user.tenant_id, id))
+    return Response(png, media_type="image/png", headers={"Cache-Control": "private, no-store"})

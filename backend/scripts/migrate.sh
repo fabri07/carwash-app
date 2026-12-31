@@ -15,6 +15,12 @@
 #                   con RLS activo: el seed pasa por las mismas políticas que la API).
 set -eu
 
+# El worker comparte `railway.toml` y por lo tanto este preDeploy: migra solo la API.
+if [ "${SERVICE_ROLE:-web}" = "worker" ]; then
+  echo "[migrate] servicio worker: no migra"
+  exit 0
+fi
+
 # Sin default a propósito: el ambiente se declara, no se supone (M1).
 : "${APP_ENV:?APP_ENV es obligatorio (staging | production)}"
 # Las migraciones corren con el rol DUEÑO. Si faltara, alembic_url caería a

@@ -135,3 +135,15 @@ jobs:
       - name: Smoke — commit servido y esquema aplicado
         run: |
           sh scripts/smoke_health.sh https://api.carwashdetailapp.com production "${GITHUB_SHA}"
+
+      # Avisos por WhatsApp (docs/WHATSAPP-ALTA.md): solo cuando el dueño creó el servicio
+      # `worker` en Railway y puso la variable WHATSAPP_WORKER=true. Va DESPUÉS del smoke:
+      # el esquema ya está aplicado por la API.
+      - name: Worker de avisos — Railway
+        if: vars.WHATSAPP_WORKER == 'true'
+        env:
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN_PROD }}
+        working-directory: backend
+        run: |
+          railway variable set "GIT_COMMIT_SHA=${GITHUB_SHA}" --service worker --environment production --skip-deploys
+          railway up --service worker --environment production --ci

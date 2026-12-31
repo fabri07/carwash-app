@@ -45,6 +45,7 @@ RESERVED_SLUGS: frozenset[str] = frozenset(
         "logout",
         "onboarding",
         "operacion",
+        "privacidad",
         "ready",
         "register",
         "registro",

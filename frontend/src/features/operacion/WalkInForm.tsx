@@ -44,6 +44,7 @@ export function WalkInForm() {
       service_ids: v.service_ids,
       resource_id: v.resource_id || null,
       channel: "CALLE",
+      whatsapp_consent: false, // la casilla llega en 7C.4b
     };
     const out = await run(KINDS.receive, { body }, dedupe.key);
     settle(out, "receive", "Llegada registrada");

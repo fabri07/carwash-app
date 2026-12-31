@@ -21,6 +21,7 @@ from app.application.services.booking_service import (
 )
 from app.application.services.cash_service import CashService
 from app.application.services.catalog_service import CatalogService, check_price
+from app.application.services.consent_service import ConsentService
 from app.application.services.crm_service import CrmService
 from app.application.services.customer_service import (
     CustomerResolution,
@@ -38,6 +39,7 @@ from app.application.services.loyalty_service import (
     LoyaltyService,
     PromoRule,
 )
+from app.application.services.notification_admin import NotificationAdminService
 from app.application.services.operation_service import (
     DayView,
     JobDetail,
@@ -48,6 +50,7 @@ from app.application.services.operation_service import (
 from app.application.services.quote_service import QuoteService
 from app.application.services.result_service import ResultService
 from app.application.services.staff_service import EmployeeService, StaffPaymentService
+from app.application.services.whatsapp_service import WhatsappService
 
 __all__ = [
     "AgendaService",
@@ -63,6 +66,9 @@ __all__ = [
     "BookingService",
     "CashService",
     "CatalogService",
+    "ConsentService",
+    "NotificationAdminService",
+    "WhatsappService",
     "CrmService",
     "CustomerResolution",
     "CustomerService",

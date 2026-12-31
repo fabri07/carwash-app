@@ -13,7 +13,7 @@ from typing import NamedTuple
 from app.domain.booking_code import CODE_ALPHABET
 from app.domain.enums import RewardKind
 from app.domain.exceptions import InvalidAmountError
-from app.domain.money import apply_bps
+from app.domain.money import apply_bps, format_ars
 
 #: Tope de tarjetas que puede llenar un movimiento (un umbral o un ajuste mal escritos no
 #: abren miles).
@@ -152,3 +152,21 @@ def is_expired(expires_on: date | None, *, today: date) -> bool:
 
 def new_reward_code(choice: Callable[[str], str] = secrets.choice) -> str:
     return REWARD_CODE_PREFIX + "".join(choice(CODE_ALPHABET) for _ in range(REWARD_CODE_LENGTH))
+
+
+def reward_label(
+    kind: RewardKind,
+    *,
+    value: int | None = None,
+    service_name: str | None = None,
+    text: str | None = None,
+) -> str:
+    """Cómo se le nombra el premio al cliente. `value`: puntos básicos o centavos."""
+    if kind == RewardKind.PORCENTAJE:
+        percent = f"{(value or 0) / 100:.2f}".rstrip("0").rstrip(".")
+        return f"{percent.replace('.', ',')} % de descuento"
+    if kind == RewardKind.MONTO:
+        return f"{format_ars(value or 0)} de descuento"
+    if kind == RewardKind.SERVICIO_GRATIS:
+        return f"{service_name} gratis" if service_name else "Un servicio gratis"
+    return text or "Un premio"

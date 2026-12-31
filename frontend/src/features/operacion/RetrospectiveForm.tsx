@@ -69,6 +69,7 @@ export function RetrospectiveForm() {
       started_at: zonedToUtcIso(v.date, v.start_time, timeZone),
       finished_at: zonedToUtcIso(resolveEndDay(v), v.end_time, timeZone),
       channel: "CARGA_MANUAL",
+      whatsapp_consent: false, // la casilla llega en 7C.4b
       payment:
         canCharge && v.paid
           ? {

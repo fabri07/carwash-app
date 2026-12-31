@@ -52,7 +52,8 @@ it("las acciones del trabajo llevan la hora del toque", async () => {
     expect.objectContaining({ ...extra, occurred_at: expect.any(String) });
   await service.applyReward("j1", { code: "A" }, "k");
   await service.removeReward("j1", null, "k");
-  await service.assignCustomer("j1", { name: "Cliente Prueba" }, "k");
+  const who = { name: "Cliente Prueba", whatsapp_consent: false };
+  await service.assignCustomer("j1", who, "k");
   expect(http.post.mock.calls).toEqual([
     ["/jobs/j1/reward", stamped({ code: "A" }), key],
     ["/jobs/j1/reward/remove", stamped({ reason: null }), key],

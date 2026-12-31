@@ -50,7 +50,10 @@ _SENSITIVE_KEY_RE = re.compile(
     re.IGNORECASE,
 )
 # F7C §9: nombre, código de premio y motivos. Por nombre **exacto**: `status_code` se conserva.
-_SENSITIVE_EXACT_KEYS = frozenset({"code", "reason", "name", "text", "reward_text"})
+# 7C.4: el teléfono como lo nombra Meta y el PIN del número, también por nombre exacto.
+_SENSITIVE_EXACT_KEYS = frozenset(
+    {"code", "reason", "name", "text", "reward_text", "wa_id", "from", "to", "pin", "recipient_id"}
+)
 _SENSITIVE_QUERY_RE = re.compile(r"(?:^|&)(?:code|reason|name|text)=", re.IGNORECASE)
 _REWARD_CODE_RE = re.compile(rf"\b{REWARD_CODE_PREFIX}[{CODE_ALPHABET}]{{{REWARD_CODE_LENGTH}}}\b")
 #: El mensaje de un error de base trae los parámetros y la fila: no viaja.
@@ -88,6 +91,11 @@ def _scrub_mapping(data: dict[str, Any]) -> dict[str, Any]:
     return {key: _redact_value(key, value) for key, value in data.items()}
 
 
+def _drop_http_query(data: dict[str, Any]) -> dict[str, Any]:
+    """La query de una llamada saliente puede llevar secretos (el canje de Meta)."""
+    return {k: _REDACTED if k in ("http.query", "url.query") else v for k, v in data.items()}
+
+
 def _scrub_event(event: Event, hint: Hint) -> Event | None:
     """before_send: scrubbing propio, capa aparte de `send_default_pii=False`."""
     request = event.get("request")
@@ -103,7 +111,10 @@ def _scrub_event(event: Event, hint: Hint) -> Event | None:
         ):
             request["query_string"] = _REDACTED
         data = request.get("data")
-        if isinstance(data, dict):
+        if data and "/v1/webhooks/" in str(request.get("url", "")):
+            # Lo de Meta trae teléfonos y mensajes con nombres de campo que cambian.
+            request["data"] = _REDACTED
+        elif isinstance(data, dict):
             request["data"] = _scrub_mapping(data)
         elif isinstance(data, str) and _contains_pii_value(data):
             request["data"] = _REDACTED
@@ -124,7 +135,7 @@ def _scrub_event(event: Event, hint: Hint) -> Event | None:
         for crumb in breadcrumbs.get("values") or []:
             data = crumb.get("data")
             if isinstance(data, dict):
-                crumb["data"] = _scrub_mapping(data)
+                crumb["data"] = _scrub_mapping(_drop_http_query(data))
             # Los breadcrumbs de logging traen el evento renderizado en `message`.
             message = crumb.get("message")
             if isinstance(message, str) and (
@@ -153,9 +164,7 @@ def _scrub_transaction(event: Event, hint: Hint) -> Event | None:
     for span in cast(list[dict[str, Any]], event.get("spans") or []):
         data = span.get("data")
         if isinstance(data, dict):
-            span["data"] = _scrub_mapping(
-                {k: _REDACTED if k in ("http.query", "url.query") else v for k, v in data.items()}
-            )
+            span["data"] = _scrub_mapping(_drop_http_query(data))
         description = span.get("description")
         if isinstance(description, str) and "?" in description:
             span["description"] = description.split("?", 1)[0]
@@ -190,7 +199,7 @@ def _traces_sampler(sampling_context: SamplingContext) -> float:
     return settings.SENTRY_TRACES_SAMPLE_RATE
 
 
-def init_sentry(service: Literal["web"]) -> None:
+def init_sentry(service: Literal["web", "worker"]) -> None:
     settings = get_settings()
 
     if not settings.SENTRY_DSN:
@@ -202,7 +211,7 @@ def init_sentry(service: Literal["web"]) -> None:
     _start_sdk(service)
 
 
-def sdk_options(service: Literal["web"]) -> dict[str, Any]:
+def sdk_options(service: Literal["web", "worker"]) -> dict[str, Any]:
     """Opciones de `sentry_sdk.init`, separadas para poder verificarlas sin DSN."""
     settings = get_settings()
     return {
@@ -222,7 +231,9 @@ def sdk_options(service: Literal["web"]) -> dict[str, Any]:
     }
 
 
-def _start_sdk(service: Literal["web"]) -> None:  # pragma: no cover  # requiere DSN real; ver A13
+def _start_sdk(
+    service: Literal["web", "worker"],
+) -> None:  # pragma: no cover  # requiere DSN real; ver A13
     # `is_initialized()` evita reinicializar/pisar el client ya activo.
     if sentry_sdk.is_initialized():
         return

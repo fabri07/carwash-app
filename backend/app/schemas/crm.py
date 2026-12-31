@@ -11,8 +11,9 @@ from app.application.services.crm_service import (
     HistoryLine,
     VehicleLookup,
 )
-from app.domain.enums import Channel, JobStatus, PlateFormat
+from app.domain.enums import Channel, ConsentSource, JobStatus, PlateFormat
 from app.persistence.models.customer import Customer, Vehicle
+from app.persistence.models.whatsapp import CustomerConsent
 from app.schemas.auth import _sin_nul
 from app.schemas.bookings import CustomerBrief
 from app.schemas.catalog import _Body
@@ -192,3 +193,21 @@ class NewVehicleBody(_Body):
 class LinkVehicleBody(_Body):
     vehicle_id: uuid.UUID
     is_primary: bool = False
+
+
+class ConsentBody(_Body):
+    granted: bool
+
+
+class ConsentResponse(CamelModel):
+    """El permiso vigente para el número actual del cliente."""
+
+    granted: bool
+    source: ConsentSource | None
+    recorded_at: dt.datetime | None
+
+    @classmethod
+    def of(cls, row: CustomerConsent | None) -> "ConsentResponse":
+        if row is None:
+            return cls(granted=False, source=None, recorded_at=None)
+        return cls(granted=row.granted, source=row.source, recorded_at=row.created_at)

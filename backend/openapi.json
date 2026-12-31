@@ -1,6 +1,62 @@
 {
   "components": {
     "schemas": {
+      "AccountData": {
+        "properties": {
+          "coexistence": {
+            "title": "Coexistence",
+            "type": "boolean"
+          },
+          "display_phone": {
+            "title": "Display Phone",
+            "type": "string"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem"
+          },
+          "templates": {
+            "items": {
+              "$ref": "#/components/schemas/TemplateState"
+            },
+            "title": "Templates",
+            "type": "array"
+          },
+          "verified_name": {
+            "title": "Verified Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "display_phone",
+          "verified_name",
+          "coexistence",
+          "templates",
+          "problem",
+          "expires_at"
+        ],
+        "title": "AccountData",
+        "type": "object"
+      },
       "AdjustBody": {
         "properties": {
           "delta": {
@@ -124,6 +180,11 @@
               }
             ],
             "title": "Reason"
+          },
+          "whatsapp_consent": {
+            "default": false,
+            "title": "Whatsapp Consent",
+            "type": "boolean"
           }
         },
         "required": [
@@ -1678,6 +1739,106 @@
         "title": "ConfirmDepositResponse",
         "type": "object"
       },
+      "ConnectBody": {
+        "properties": {
+          "code": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Code",
+            "type": "string"
+          },
+          "coexistence": {
+            "default": false,
+            "title": "Coexistence",
+            "type": "boolean"
+          },
+          "phone_number_id": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Za-z0-9_-]{1,64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone Number Id"
+          },
+          "waba_id": {
+            "pattern": "^[A-Za-z0-9_-]{1,64}$",
+            "title": "Waba Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "waba_id"
+        ],
+        "title": "ConnectBody",
+        "type": "object"
+      },
+      "ConsentBody": {
+        "properties": {
+          "granted": {
+            "title": "Granted",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "granted"
+        ],
+        "title": "ConsentBody",
+        "type": "object"
+      },
+      "ConsentResponse": {
+        "description": "El permiso vigente para el número actual del cliente.",
+        "properties": {
+          "granted": {
+            "title": "Granted",
+            "type": "boolean"
+          },
+          "recorded_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recorded At"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConsentSource"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "granted",
+          "source",
+          "recorded_at"
+        ],
+        "title": "ConsentResponse",
+        "type": "object"
+      },
+      "ConsentSource": {
+        "description": "Dónde se dio (o se sacó) el permiso de WhatsApp (FASE-7C §5). `BAJA` es la respuesta.",
+        "enum": [
+          "TURNERO",
+          "RECEPCION",
+          "FICHA",
+          "BAJA"
+        ],
+        "title": "ConsentSource",
+        "type": "string"
+      },
       "CustomerBrief": {
         "properties": {
           "id": {
@@ -2663,6 +2824,9 @@
           "IMAGE_TOO_SMALL",
           "FILE_TOO_LARGE",
           "STORAGE_UNAVAILABLE",
+          "WHATSAPP_UNAVAILABLE",
+          "WHATSAPP_REJECTED",
+          "WHATSAPP_NUMBER_TAKEN",
           "ONBOARDING_INCOMPLETE",
           "CONFLICT",
           "TOO_MANY_ACTIVE_BOOKINGS",
@@ -4012,6 +4176,11 @@
             "format": "uuid",
             "title": "Vehicle Size Id",
             "type": "string"
+          },
+          "whatsapp_consent": {
+            "default": false,
+            "title": "Whatsapp Consent",
+            "type": "boolean"
           }
         },
         "required": [
@@ -4340,6 +4509,78 @@
         ],
         "title": "NewVehicleBody",
         "type": "object"
+      },
+      "NotificationKind": {
+        "enum": [
+          "TARJETA",
+          "PREMIO"
+        ],
+        "title": "NotificationKind",
+        "type": "string"
+      },
+      "NotificationResponse": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "customer_id": {
+            "format": "uuid",
+            "title": "Customer Id",
+            "type": "string"
+          },
+          "customer_name": {
+            "title": "Customer Name",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/NotificationKind"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "status": {
+            "$ref": "#/components/schemas/NotificationStatus"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "status",
+          "customer_id",
+          "customer_name",
+          "reason",
+          "created_at"
+        ],
+        "title": "NotificationResponse",
+        "type": "object"
+      },
+      "NotificationStatus": {
+        "enum": [
+          "PENDIENTE",
+          "ENVIANDO",
+          "ENVIADO",
+          "ENTREGADO",
+          "FALLIDO",
+          "INCIERTO",
+          "CANCELADO"
+        ],
+        "title": "NotificationStatus",
+        "type": "string"
       },
       "OccurredBody": {
         "description": "Toda acción del job: la hora del toque, del dispositivo.\n\nUn reloj del celular adelantado (más de `FUTURE_SKEW` por delante del servidor) no se rechaza:\nun 422 perdería el toque en la cola offline. Se **acota a la hora del servidor**, así no\nenvenena la línea de tiempo ni mueve un ingreso a la agenda de otro día (§12.11).",
@@ -5222,6 +5463,43 @@
           "has_more"
         ],
         "title": "PaginatedResponse[MovementResponse]",
+        "type": "object"
+      },
+      "PaginatedResponse_NotificationResponse_": {
+        "properties": {
+          "has_more": {
+            "readOnly": true,
+            "title": "Has More",
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/NotificationResponse"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "title": "Offset",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset",
+          "has_more"
+        ],
+        "title": "PaginatedResponse[NotificationResponse]",
         "type": "object"
       },
       "PaginatedResponse_OpeningResponse_": {
@@ -6569,6 +6847,11 @@
             "format": "uuid",
             "title": "Vehicle Size Id",
             "type": "string"
+          },
+          "whatsapp_consent": {
+            "default": false,
+            "title": "Whatsapp Consent",
+            "type": "boolean"
           }
         },
         "required": [
@@ -7418,12 +7701,28 @@
               }
             ],
             "title": "Vehicle Size Id"
+          },
+          "whatsapp_consent": {
+            "default": false,
+            "title": "Whatsapp Consent",
+            "type": "boolean"
           }
         },
         "required": [
           "occurred_at"
         ],
         "title": "ReceiveBody",
+        "type": "object"
+      },
+      "Received": {
+        "properties": {
+          "status": {
+            "default": "ok",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "title": "Received",
         "type": "object"
       },
       "RefundBody": {
@@ -7928,6 +8227,11 @@
             "format": "uuid",
             "title": "Vehicle Size Id",
             "type": "string"
+          },
+          "whatsapp_consent": {
+            "default": false,
+            "title": "Whatsapp Consent",
+            "type": "boolean"
           }
         },
         "required": [
@@ -9898,6 +10202,33 @@
         "title": "TemplateSkippedResponse",
         "type": "object"
       },
+      "TemplateState": {
+        "properties": {
+          "category": {
+            "title": "Category",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/NotificationKind"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "name",
+          "status",
+          "category"
+        ],
+        "title": "TemplateState",
+        "type": "object"
+      },
       "TemplateTermResponse": {
         "properties": {
           "already_added": {
@@ -11110,6 +11441,54 @@
           "reason"
         ],
         "title": "VoidRewardBody",
+        "type": "object"
+      },
+      "WhatsappAccountResponse": {
+        "properties": {
+          "account": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AccountData"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "app_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "App Id"
+          },
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "config_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Config Id"
+          }
+        },
+        "required": [
+          "available",
+          "app_id",
+          "config_id",
+          "account"
+        ],
+        "title": "WhatsappAccountResponse",
         "type": "object"
       },
       "WithdrawalBody": {
@@ -15791,6 +16170,181 @@
         ]
       }
     },
+    "/v1/customers/{id}/consent": {
+      "get": {
+        "operationId": "get_consent_v1_customers__id__consent_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsentResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Consent",
+        "tags": [
+          "Clientes"
+        ]
+      },
+      "put": {
+        "description": "La ficha: única que revierte una baja. Repetirlo no cambia nada.",
+        "operationId": "set_consent_v1_customers__id__consent_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConsentBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsentResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Consent",
+        "tags": [
+          "Clientes"
+        ]
+      }
+    },
     "/v1/customers/{id}/jobs": {
       "get": {
         "description": "El historial de trabajos, del más reciente al más viejo.",
@@ -19485,6 +20039,86 @@
         ]
       }
     },
+    "/v1/loyalty/cards/{id}/image.png": {
+      "get": {
+        "description": "La tarjeta tal como le llega al cliente.",
+        "operationId": "card_image_v1_loyalty_cards__id__image_png_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/png": {}
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "summary": "Card Image",
+        "tags": [
+          "Fidelidad"
+        ]
+      }
+    },
     "/v1/loyalty/customers": {
       "get": {
         "description": "Avance por cliente. `VISITARON`/`VUELVEN` piden fechas; `INACTIVOS`/`POR_VENCER`, `days`.",
@@ -21365,6 +21999,175 @@
         "summary": "Stamped Jobs",
         "tags": [
           "Fidelidad"
+        ]
+      }
+    },
+    "/v1/notifications": {
+      "get": {
+        "description": "Los avisos, del más nuevo al más viejo.",
+        "operationId": "list_notifications_v1_notifications_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/NotificationStatus"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "maximum": 10000000,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedResponse_NotificationResponse_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Notifications",
+        "tags": [
+          "WhatsApp"
+        ]
+      }
+    },
+    "/v1/notifications/{id}/retry": {
+      "post": {
+        "description": "Lo vuelve a encolar. `INCIERTO` puede llegar dos veces: la pantalla lo avisa.",
+        "operationId": "retry_notification_v1_notifications__id__retry_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 200,
+              "minLength": 1,
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Retry Notification",
+        "tags": [
+          "WhatsApp"
         ]
       }
     },
@@ -26840,6 +27643,372 @@
         "summary": "Update Vehicle",
         "tags": [
           "Clientes"
+        ]
+      }
+    },
+    "/v1/webhooks/whatsapp": {
+      "get": {
+        "description": "Meta lo llama una vez, al configurar la dirección.",
+        "operationId": "verify_v1_webhooks_whatsapp_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "hub.mode",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Hub.Mode",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "hub.verify_token",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Hub.Verify Token",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "hub.challenge",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 200,
+              "title": "Hub.Challenge",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/plain": {}
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Verify",
+        "tags": [
+          "Webhooks"
+        ]
+      },
+      "post": {
+        "description": "La firma se verifica sobre el cuerpo crudo, antes de leerlo o tocar la base.",
+        "operationId": "receive_v1_webhooks_whatsapp_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Received"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Receive",
+        "tags": [
+          "Webhooks"
+        ]
+      }
+    },
+    "/v1/whatsapp/account": {
+      "get": {
+        "operationId": "get_account_v1_whatsapp_account_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WhatsappAccountResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Account",
+        "tags": [
+          "WhatsApp"
+        ]
+      }
+    },
+    "/v1/whatsapp/account/connect": {
+      "post": {
+        "description": "Canjea el código del botón de Meta y deja el número listo para mandar avisos.",
+        "operationId": "connect_v1_whatsapp_account_connect_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 200,
+              "minLength": 1,
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConnectBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WhatsappAccountResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Connect",
+        "tags": [
+          "WhatsApp"
+        ]
+      }
+    },
+    "/v1/whatsapp/account/disconnect": {
+      "post": {
+        "operationId": "disconnect_v1_whatsapp_account_disconnect_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 200,
+              "minLength": 1,
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WhatsappAccountResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Disconnect",
+        "tags": [
+          "WhatsApp"
+        ]
+      }
+    },
+    "/v1/whatsapp/account/refresh": {
+      "post": {
+        "description": "Vuelve a preguntar por las plantillas y crea las que falten.",
+        "operationId": "refresh_v1_whatsapp_account_refresh_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 200,
+              "minLength": 1,
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WhatsappAccountResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Refresh",
+        "tags": [
+          "WhatsApp"
         ]
       }
     },

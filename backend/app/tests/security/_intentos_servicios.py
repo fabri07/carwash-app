@@ -28,19 +28,24 @@ from app.application import services as paquete_servicios
 from app.application.services._base import ServiceBase
 from app.application.services.agenda_service import LocalRange
 from app.application.services.booking_inbox_service import BookingInboxService
+from app.application.services.consent_service import ConsentService
 from app.application.services.job_service import RetroPayment
 from app.application.services.loyalty_reports import LoyaltyReportService
 from app.application.services.loyalty_service import LoyaltyService, PromoRule
+from app.application.services.notification_admin import NotificationAdminService
 from app.application.services.operation_service import ManualDeposit
 from app.domain.enums import (
     BookingSource,
     Channel,
     DepositStatus,
     EarnType,
+    NotificationKind,
+    NotificationStatus,
     PricingMode,
     RewardKind,
     StaffPaymentModality,
 )
+from app.persistence.models.whatsapp import Notification
 from app.tests.application._armado import AHORA, PRECIO_FIJO, SENA, Lavadero, T
 from app.tests.application._bandeja import en_revision
 
@@ -137,6 +142,14 @@ def _regla(servicio: uuid.UUID, *, premio: uuid.UUID | None = None) -> PromoRule
 
 def reportes(lv: Lavadero) -> LoyaltyReportService:
     return LoyaltyReportService(lv.session, lv.tenant_id, lv.owner_id)
+
+
+def permisos(lv: Lavadero) -> ConsentService:
+    return ConsentService(lv.session, lv.tenant_id, lv.owner_id)
+
+
+def avisos(lv: Lavadero) -> NotificationAdminService:
+    return NotificationAdminService(lv.session, lv.tenant_id, lv.owner_id)
 
 
 async def _vale(lv: Lavadero) -> Any:
@@ -253,6 +266,17 @@ async def armar_a(lv: Lavadero) -> Ids:
         con_premio.id, reward_id=(await _vale(lv)).id, idempotency_key=k(), occurred_at=T
     )
     ids["job_con_premio"] = con_premio.id
+    # 7C.4: un aviso fallido de A, para «Reenviar».
+    aviso = Notification(
+        tenant_id=lv.tenant_id,
+        customer_id=lv.cliente,
+        kind=NotificationKind.PREMIO,
+        reward_id=ids["premio"],
+        status=NotificationStatus.FALLIDO,
+    )
+    lv.session.add(aviso)
+    await lv.session.flush()
+    ids["aviso"] = aviso.id
     return ids
 
 
@@ -1444,6 +1468,24 @@ INTENTOS: dict[str, Intento] = {
             promo_id=x, date_from=T.date(), date_to=T.date(), limit=10, offset=0
         ),
         "LoyaltyReportService.stamped_jobs",
+    ),
+    "consent.require_customer": Intento(
+        "cliente",
+        "customers",
+        lambda lv, ib, x: permisos(lv).require_customer(x),
+        "ConsentService.require_customer",
+    ),
+    "consent.record_from_counter": Intento(
+        "cliente",
+        "customers",
+        lambda lv, ib, x: permisos(lv).record_from_counter(x),
+        "ConsentService.record_from_counter",
+    ),
+    "notification.retry": Intento(
+        "aviso",
+        "notifications",
+        lambda lv, ib, x: avisos(lv).retry(x),
+        "NotificationAdminService.retry",
     ),
 }
 

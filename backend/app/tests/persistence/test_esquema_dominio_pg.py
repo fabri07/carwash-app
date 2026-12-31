@@ -56,6 +56,10 @@ MIGRACION_0016 = (
     Path(__file__).resolve().parents[2]
     / "persistence/migrations/versions/20261213_0016_fidelidad_f7c.py"
 )
+MIGRACION_0018 = (
+    Path(__file__).resolve().parents[2]
+    / "persistence/migrations/versions/20261230_0018_whatsapp.py"
+)
 MIGRACION_0010 = (
     Path(__file__).resolve().parents[2]
     / "persistence/migrations/versions/20261111_0010_agenda_f5.py"
@@ -902,6 +906,9 @@ PYTHON_POR_TIPO: dict[str, type[StrEnum]] = {
     enums.REWARD_STATUS_ENUM: enums.RewardStatus,
     enums.REWARD_ORIGIN_ENUM: enums.RewardOrigin,
     enums.LOYALTY_ENTRY_SOURCE_ENUM: enums.LoyaltyEntrySource,
+    enums.CONSENT_SOURCE_ENUM: enums.ConsentSource,
+    enums.NOTIFICATION_KIND_ENUM: enums.NotificationKind,
+    enums.NOTIFICATION_STATUS_ENUM: enums.NotificationStatus,
 }
 
 
@@ -950,6 +957,11 @@ def _congelados() -> dict[str, tuple[str, ...]]:
     spec.loader.exec_module(f7c)
     congelados["job_event_type"] = (*congelados["job_event_type"], *f7c.JOB_EVENT_TYPE_ADDED)
     congelados.update(f7c.ENUMS)
+    spec = importlib.util.spec_from_file_location("migracion_0018", MIGRACION_0018)
+    assert spec is not None and spec.loader is not None
+    f7c4 = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(f7c4)
+    congelados.update(f7c4.ENUMS)
     return congelados
 
 

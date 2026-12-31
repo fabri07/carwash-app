@@ -154,6 +154,8 @@ class ReceiveBody(OccurredBody):
     resource_id: uuid.UUID | None = None
     quote_id: uuid.UUID | None = None
     notes: Notes | None = None
+    #: La casilla «avisame por WhatsApp», destildada por defecto.
+    whatsapp_consent: bool = False
 
     @model_validator(mode="after")
     def _turno_o_ingreso(self) -> Self:
@@ -182,6 +184,7 @@ class ManualBookingBody(_Body):
     channel: Channel | None = None
     notes: Notes | None = None
     deposit: ManualDepositBody | None = None
+    whatsapp_consent: bool = False
 
 
 class RetroPaymentBody(_Body):
@@ -209,6 +212,7 @@ class RetrospectiveBody(_Body):
     resource_id: uuid.UUID | None = None
     notes: Notes | None = None
     payment: RetroPaymentBody | None = None
+    whatsapp_consent: bool = False
 
     @model_validator(mode="after")
     def _orden(self) -> Self:
