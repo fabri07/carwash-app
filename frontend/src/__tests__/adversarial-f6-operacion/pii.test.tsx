@@ -138,6 +138,7 @@ describe("Lo que queda en localStorage al encolar", () => {
         "resource_id",
         "service_ids",
         "vehicle_size_id",
+        "whatsapp_consent", // sí/no, sin datos personales
       ].sort(),
     );
     // Los mensajes que ve el usuario no repiten sus datos.

@@ -227,6 +227,7 @@ describe("turnero: reservar (B13)", () => {
       phone: "351 000 0001",
       plate: null,
       accept_policy: true,
+      whatsapp_consent: false,
     });
     expect(clave).toEqual(expect.any(String));
     expect(screen.getByText("TUR-K7M2QX")).toBeInTheDocument();

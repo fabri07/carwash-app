@@ -263,7 +263,7 @@ describe("premio en el trabajo", () => {
     await waitFor(() =>
       expect(api.assignCustomer).toHaveBeenCalledWith(
         "j1",
-        { name: "Cliente Prueba" },
+        { name: "Cliente Prueba", whatsapp_consent: false },
         expect.any(String),
       ),
     );
