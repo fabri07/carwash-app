@@ -61,6 +61,7 @@ from app.application.services import (  # noqa: E402
     AgendaService,
     BookingService,
     CashService,
+    ConsentService,
     CustomerService,
     DepositResolutionService,
     EmployeeService,
@@ -92,9 +93,12 @@ from app.application.services.vehicle_catalog_service import (  # noqa: E402
 from app.domain.enums import (  # noqa: E402
     BookingSource,
     Channel,
+    ConsentSource,
     DepositStatus,
     DirtLevel,
     EarnType,
+    NotificationKind,
+    NotificationStatus,
     PricingMode,
     RewardKind,
     StaffPaymentModality,
@@ -118,6 +122,7 @@ from app.persistence.models.idempotency_key import IdempotencyKey  # noqa: E402
 from app.persistence.models.tenant import TenantSettings  # noqa: E402
 from app.persistence.models.user import User  # noqa: E402
 from app.persistence.models.vehicle_catalog import BodyTypeSize, VehicleMake  # noqa: E402
+from app.persistence.models.whatsapp import Notification, WhatsappAccount  # noqa: E402
 from app.utils.security import hash_password  # noqa: E402
 
 #: Nombre de la variable con la contraseña de los usuarios sintéticos. NO hay
@@ -692,7 +697,7 @@ async def _seed_domain(
         now=BASE,
     )
     await fidelidad.adjust(gente[0][0], promo.id, delta=2, reason="Tarjeta en papel (demo)")
-    await fidelidad.grant_reward(
+    regalo = await fidelidad.grant_reward(
         customer_id=gente[1][0],
         kind=RewardKind.PORCENTAJE,
         value=1_000,
@@ -714,6 +719,36 @@ async def _seed_domain(
     )
     # Con «mañana» el período ya cerró y entran los trabajos cargados hoy.
     await sorteos.draw(sorteo.id, now=ahora + timedelta(days=1))
+
+    # 10. F7C · WhatsApp: una cuenta **desconectada** (el worker no la usa y conectar una de verdad
+    # no choca), un cliente que no quiere avisos y un aviso cancelado.
+    session.add(
+        WhatsappAccount(
+            tenant_id=tenant_id,
+            waba_id=f"demo-{tenant_id}",
+            phone_number_id=f"demo-{tenant_id}",
+            display_phone="+54 9 11 0000-0000",
+            verified_name="Cuenta de demostración",
+            token_encrypted="demo-sin-token",
+            templates={},
+            voided_at=ahora,
+            void_reason="DESACTIVADO",
+        )
+    )
+    cliente = await session.get(Customer, gente[1][0])
+    assert cliente is not None  # recién sembrado
+    await ConsentService(session, tenant_id, owner_id).record(cliente, False, ConsentSource.FICHA)
+    session.add(
+        Notification(
+            tenant_id=tenant_id,
+            customer_id=cliente.id,
+            kind=NotificationKind.PREMIO,
+            reward_id=regalo.id,
+            status=NotificationStatus.CANCELADO,
+            last_error="DESCONECTADO",
+        )
+    )
+    await session.flush()
     return True
 
 
