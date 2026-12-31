@@ -56,6 +56,10 @@ class MetaPaymentError(MetaError):
     """La cuenta del negocio no tiene un medio de pago válido."""
 
 
+#: Una cuenta admite hasta 6000 plantillas: 60 páginas de 100.
+_MAX_PAGES = 60
+
+
 @dataclass(frozen=True)
 class Token:
     value: str
@@ -202,7 +206,7 @@ class MetaClient:
         )
         body = await self._call(
             "POST",
-            str(session["id"]).split("?", 1)[0],
+            str(session["id"]),  # entero: si trae `?sig=`, Meta lo exige
             token=token,
             auth_scheme="OAuth",
             headers={"file_offset": "0"},
@@ -218,21 +222,28 @@ class MetaClient:
                 raise
 
     async def templates(self, waba_id: str, token: str) -> list[Template]:
-        body = await self._call(
-            "GET",
-            f"{waba_id}/message_templates",
-            token=token,
-            params={"fields": "name,status,category,language", "limit": "100"},
-        )
-        return [
-            Template(
-                str(t.get("name", "")),
-                str(t.get("language", "")),
-                str(t.get("status", "")),
-                str(t.get("category", "")),
+        params = {"fields": "name,status,category,language", "limit": "100"}
+        found: list[Template] = []
+        for _ in range(_MAX_PAGES):
+            body = await self._call(
+                "GET", f"{waba_id}/message_templates", token=token, params=params
             )
-            for t in body.get("data", [])
-        ]
+            found += [
+                Template(
+                    str(t.get("name", "")),
+                    str(t.get("language", "")),
+                    str(t.get("status", "")),
+                    str(t.get("category", "")),
+                )
+                for t in body.get("data", [])
+            ]
+            # Con el cursor y no con `next`: el token no sale hacia una URL que no armamos.
+            paging = body.get("paging") or {}
+            after = (paging.get("cursors") or {}).get("after")
+            if not paging.get("next") or not after:
+                break
+            params = {**params, "after": after}
+        return found
 
     async def upload_media(self, phone_number_id: str, token: str, png: bytes) -> str:
         body = await self._call(

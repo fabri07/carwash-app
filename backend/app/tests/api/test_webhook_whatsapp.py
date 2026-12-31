@@ -272,3 +272,14 @@ async def test_entregado_y_rechazado_en_el_mismo_lote(client, db_session, lav):
         assert (await _mandar(client, "WABA-A", "messages", valor)).status_code == 200
     await db_session.refresh(aviso)
     assert aviso.status == NotificationStatus.ENTREGADO
+
+
+async def test_con_las_dos_aprobadas_se_borra_el_problema_de_plantillas(client, db_session, lav):
+    cuenta = await db_session.scalar(select(WhatsappAccount))
+    cuenta.problem, cuenta.templates = "TEMPLATES", {}
+    await db_session.commit()
+    for nombre, esperado in (("carwash_tarjeta", "TEMPLATES"), ("carwash_premio", None)):
+        valor = {"message_template_name": nombre, "event": "APPROVED"}
+        await _mandar(client, "WABA-A", "message_template_status_update", valor)
+        await db_session.refresh(cuenta)
+        assert cuenta.problem == esperado

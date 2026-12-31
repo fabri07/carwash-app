@@ -259,11 +259,21 @@ def _sample_card() -> bytes:
     )
 
 
+def settle_templates(account: WhatsappAccount) -> None:
+    """Con las dos aprobadas ya no hay problema de plantillas que mostrar."""
+    approved = all(
+        account.templates.get(kind.value, {}).get("status") == "APPROVED" for kind in TEMPLATES
+    )
+    if approved and account.problem == PROBLEM_TEMPLATES:
+        account.problem = None
+
+
 __all__ = [
     "CANCELLED_DISCONNECTED",
     "PROBLEM_PAYMENT",
     "PROBLEM_RECONNECT",
     "PROBLEM_TEMPLATES",
+    "settle_templates",
     "NumberNotInAccountError",
     "WhatsappService",
 ]

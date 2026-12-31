@@ -13,6 +13,7 @@ from sqlalchemy import select
 from app.application.services import notification_sender
 from app.application.services.consent_service import ConsentService
 from app.application.services.notification_sender import RETRY_DELAYS, run_once
+from app.application.services.operation_service import NO_NAME
 from app.cli.notification_worker import serve_health
 from app.config.settings import get_settings
 from app.domain.enums import (
@@ -383,3 +384,38 @@ async def test_al_apagarse_no_toma_otro_aviso(lav):
         lambda: SameSession(lav.session), client, now=_ahora(), stop=lambda: bool(falso.enviados)
     )
     assert tomados == 1 and len(falso.enviados) == 1
+
+
+async def test_sin_nombre_no_se_saluda_con_sin(lav):
+    cliente = await lav.session.get(Customer, lav.cliente)
+    cliente.name = NO_NAME
+    await _listo(lav)
+    falso = MetaFalso()
+    await _correr(lav, falso)
+    assert falso.enviados[0]["params"][0] == "qué tal"
+
+
+async def test_esperando_aprobacion_se_pregunta_una_vez_por_vuelta(lav):
+    await _conectar(lav)
+    cuenta = await lav.session.scalar(select(WhatsappAccount))
+    cuenta.templates = {}
+    await _permiso(lav)
+    for _ in range(3):
+        await _premio(lav)
+    falso = MetaFalso()
+    assert await _correr(lav, falso) == 3
+    assert falso.nombres() == ["templates"]
+    await _correr(lav, falso, _ahora(hours=2))
+    assert falso.nombres() == ["templates"] * 2  # la vuelta siguiente vuelve a preguntar
+
+
+async def test_al_aprobarse_las_plantillas_se_borra_el_aviso_de_la_cuenta(lav):
+    await _listo(lav, problem="TEMPLATES")
+    cuenta = await lav.session.scalar(select(WhatsappAccount))
+    cuenta.templates = {}
+    falso = MetaFalso()
+    for nombre in ("carwash_tarjeta", "carwash_premio"):
+        falso.plantillas[nombre] = meta.Template(nombre, "es_AR", "APPROVED", "UTILITY")
+    await _correr(lav, falso)
+    await lav.session.refresh(cuenta)
+    assert cuenta.problem is None

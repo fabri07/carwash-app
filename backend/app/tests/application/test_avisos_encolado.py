@@ -11,7 +11,7 @@ from app.domain.enums import EarnType, NotificationKind, NotificationStatus, Rew
 from app.persistence.models import LoyaltyCard, Reward
 from app.persistence.models.whatsapp import Notification, WhatsappAccount
 from app.tests.application._armado import Lavadero, armar
-from app.tests.application.test_fidelidad_service import _cobrado, _fid, _promo
+from app.tests.application.test_fidelidad_service import _anular_cobro, _cobrado, _fid, _promo
 from app.tests.application.test_sorteos_service import DESPUES, _sorteo, _srv
 
 TARJETA, PREMIO = NotificationKind.TARJETA, NotificationKind.PREMIO
@@ -161,3 +161,35 @@ async def test_si_encolar_falla_el_sello_queda(lav, monkeypatch):
     await _cobrado(lav)
     assert await _avisos(lav) == []
     assert len((await lav.session.scalars(select(Reward))).all()) == 1
+
+
+async def test_corregir_un_cobro_no_vuelve_a_avisar_la_tarjeta(lav):
+    await _conectar(lav)
+    await _promo(lav)
+    job = await _cobrado(lav)
+    (aviso,) = await _avisos(lav)
+    aviso.status = NotificationStatus.ENVIADO
+    await _anular_cobro(lav, job)
+    await _cobrado(lav)
+    assert await _tipos(lav) == [TARJETA]
+
+
+async def test_si_el_aviso_no_habia_salido_la_tarjeta_corregida_si_avisa(lav):
+    await _conectar(lav)
+    await _promo(lav)
+    job = await _cobrado(lav)
+    await _anular_cobro(lav, job)
+    await _cobrado(lav)
+    assert await _tipos(lav) == [TARJETA, TARJETA]  # el worker cancela el de la anulada
+
+
+async def test_despues_de_completarla_la_tarjeta_siguiente_vuelve_a_avisar(lav):
+    await _conectar(lav)
+    await _promo(lav, threshold=2)
+    job = await _cobrado(lav)
+    (aviso,) = await _avisos(lav)
+    aviso.status = NotificationStatus.ENVIADO
+    await _anular_cobro(lav, job)
+    for _ in range(3):  # completa la corregida y abre otra
+        await _cobrado(lav)
+    assert (await _tipos(lav)).count(TARJETA) == 2

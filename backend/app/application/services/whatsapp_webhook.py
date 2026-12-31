@@ -12,7 +12,11 @@ from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.application.services.consent_service import ConsentService
-from app.application.services.whatsapp_service import PROBLEM_PAYMENT, PROBLEM_RECONNECT
+from app.application.services.whatsapp_service import (
+    PROBLEM_PAYMENT,
+    PROBLEM_RECONNECT,
+    settle_templates,
+)
 from app.domain.enums import NotificationStatus
 from app.domain.phone import normalize_phone_ar
 from app.domain.whatsapp_templates import TEMPLATES
@@ -116,6 +120,7 @@ def _template(account: WhatsappAccount, value: dict[str, Any], key: str, new: An
             }
             current[key] = new
             account.templates = {**account.templates, kind.value: current}
+            settle_templates(account)
 
 
 async def _change(

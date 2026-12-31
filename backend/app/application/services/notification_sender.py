@@ -19,7 +19,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.application.services._base import as_aware
 from app.application.services.card_image import card_picture
 from app.application.services.consent_service import ConsentService
-from app.application.services.whatsapp_service import PROBLEM_PAYMENT, PROBLEM_RECONNECT
+from app.application.services.operation_service import NO_NAME
+from app.application.services.whatsapp_service import (
+    PROBLEM_PAYMENT,
+    PROBLEM_RECONNECT,
+    settle_templates,
+)
 from app.domain.enums import NotificationKind, NotificationStatus, RewardStatus
 from app.domain.loyalty import is_expired, reward_label
 from app.domain.money import format_ars
@@ -188,6 +193,7 @@ async def _refresh_templates(account: WhatsappAccount, token: str, client: meta.
                 "category": found.category,
             }
     account.templates = updated
+    settle_templates(account)
 
 
 async def _content(
@@ -197,7 +203,9 @@ async def _content(
     tenant = await session.get(Tenant, row.tenant_id)
     assert tenant is not None  # noqa: S101  # FK
     today = now.astimezone(ZoneInfo(tenant.timezone)).date()
-    first = _clean(customer.name.split()[0] if customer.name.split() else customer.name)
+    words = customer.name.split()
+    # "Sin nombre" es el marcador de quien no lo dio: «Hola qué tal», nunca «Hola Sin».
+    first = "qué tal" if customer.name == NO_NAME or not words else words[0]
     business = _clean(tenant.name)
 
     if row.kind == NotificationKind.PREMIO:
@@ -253,7 +261,11 @@ async def _content(
 
 
 async def _prepare(
-    session: AsyncSession, row: Notification, client: meta.MetaClient, now: datetime
+    session: AsyncSession,
+    row: Notification,
+    client: meta.MetaClient,
+    now: datetime,
+    asked: set[uuid.UUID],
 ) -> _Message | None:
     """El mensaje listo, o `None` si la fila quedó resuelta (cancelada o pospuesta)."""
     account = await _account(session, row.tenant_id)
@@ -283,7 +295,8 @@ async def _prepare(
         return None
 
     template = account.templates.get(row.kind.value, {})
-    if template.get("status") != "APPROVED":
+    if template.get("status") != "APPROVED" and row.tenant_id not in asked:
+        asked.add(row.tenant_id)  # una consulta por negocio y por vuelta
         try:
             await _refresh_templates(account, token, client)
         except meta.MetaAuthError:
@@ -354,12 +367,13 @@ async def _send_one(
     notification_id: uuid.UUID,
     client: meta.MetaClient,
     now: datetime,
+    asked: set[uuid.UUID],
 ) -> None:
     try:
         async with _tx(factory, tenant_id) as session:
             row = await session.get(Notification, notification_id)
             assert row is not None  # noqa: S101  # recién tomada
-            message = await _prepare(session, row, client, now)
+            message = await _prepare(session, row, client, now, asked)
     except Exception as error:  # noqa: BLE001  # nada salió todavía: cuenta como intento
         logger.error("whatsapp.prepare_failed", error=type(error).__name__)
         async with _tx(factory, tenant_id) as session:
@@ -409,6 +423,7 @@ async def run_once(
         return now + timedelta(seconds=monotonic() - started)
 
     taken = 0
+    asked: set[uuid.UUID] = set()  # a quién ya se le preguntó por sus plantillas
     for tenant_id in await _pending_tenants(factory, now):
         try:
             for _ in range(BATCH):
@@ -420,7 +435,7 @@ async def run_once(
                 if notification_id is None:
                     break
                 taken += 1
-                await _send_one(factory, tenant_id, notification_id, client, moment)
+                await _send_one(factory, tenant_id, notification_id, client, moment, asked)
         except Exception as error:  # noqa: BLE001
             logger.error("whatsapp.tenant_failed", error=type(error).__name__)
     return taken

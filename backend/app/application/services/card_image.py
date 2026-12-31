@@ -15,6 +15,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.application.services.errors import NotFoundError
+from app.application.services.operation_service import NO_NAME
 from app.domain.branding import DEFAULT_PALETTE, PALETTES, oklch_to_srgb
 from app.domain.enums import EarnType
 from app.domain.loyalty import reward_label as describe_reward
@@ -48,8 +49,8 @@ def _font(size: int) -> ImageFont.FreeTypeFont:
 
 
 def _line(draw: ImageDraw.ImageDraw, y: int, text: str, size: int, fill: tuple[int, ...]) -> None:
-    text = " ".join(text.split())  # un salto de línea no se puede medir ni centrar
     """Una línea que nunca pasa del margen: lo que no entra termina en «…»."""
+    text = " ".join(text.split())  # un salto de línea no se puede medir ni centrar
     font = _font(size)
     if draw.textlength(text, font=font) > _WIDTH:
         while text and draw.textlength(f"{text}…", font=font) > _WIDTH:
@@ -75,7 +76,13 @@ def render_card(
     draw = ImageDraw.Draw(image)
     draw.rectangle((0, 0, SIZE[0], _HEADER), fill=primary)
     _line(draw, 48, business, 52, oklch_to_srgb(colors.on_primary))
-    _line(draw, 180, f"Tarjeta de {customer_first_name}", 40, _INK)
+    _line(
+        draw,
+        180,
+        f"Tarjeta de {customer_first_name}" if customer_first_name else "Tu tarjeta",
+        40,
+        _INK,
+    )
 
     done = min(max(progress, 0), threshold)
     if not by_spend and threshold <= _MAX_DOTS:
@@ -146,7 +153,7 @@ async def card_picture(session: AsyncSession, tenant_id: uuid.UUID, card_id: uui
     )
     return render_card(
         business=business,
-        customer_first_name=(customer.split() or [customer])[0],
+        customer_first_name="" if customer == NO_NAME else (customer.split() or [""])[0],
         progress=int(progress or 0),
         threshold=version.threshold,
         reward_label=describe_reward(

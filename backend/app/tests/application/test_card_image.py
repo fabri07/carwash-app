@@ -6,6 +6,7 @@ from typing import Any
 
 from PIL import Image
 
+from app.application.services import card_image
 from app.application.services.card_image import render_card
 from app.domain.enums import RewardKind
 from app.domain.loyalty import reward_label
@@ -76,3 +77,10 @@ def test_como_se_nombra_cada_premio():
 def test_los_saltos_de_linea_no_rompen_la_imagen():
     """La API admite un premio de texto de varias líneas."""
     assert _abrir(_png(reward_label="Perfumito\ny café", business="Lava\ndero")).size == (1125, 600)
+
+
+def test_sin_nombre_la_tarjeta_es_tuya(monkeypatch):
+    escrito: list[str] = []
+    monkeypatch.setattr(card_image, "_line", lambda draw, y, texto, *_: escrito.append(texto))
+    _png(customer_first_name="")
+    assert "Tu tarjeta" in escrito and not any("Tarjeta de" in t for t in escrito)

@@ -109,6 +109,7 @@ async def test_la_muestra_de_la_plantilla_usa_la_carga_reanudable():
     assert pedidos[0].url.path == "/v26.0/111/uploads"
     assert dict(pedidos[0].url.params) == {"file_length": "3", "file_type": "image/png"}
     assert pedidos[1].url.path == "/v26.0/upload:ABC"
+    assert dict(pedidos[1].url.params) == {"sig": "1"}  # el id va tal como lo manda Meta
     assert pedidos[1].headers["authorization"] == f"OAuth {TOKEN}"
     assert pedidos[1].headers["file_offset"] == "0"
     assert pedidos[1].content == b"png"
@@ -235,3 +236,16 @@ async def test_si_una_sincronizacion_ya_estaba_hecha_igual_se_hace_la_otra():
     with pytest.raises(meta.MetaRejected):
         await cliente(handler).sync_coexistence("PNID", TOKEN)
     assert len(pedidos) == 2
+
+
+async def test_la_lista_de_plantillas_sigue_las_paginas():
+    def fila(nombre: str) -> dict:
+        return {"name": nombre, "status": "APPROVED", "category": "UTILITY", "language": "es_AR"}
+
+    c, pedidos = grabador(
+        {"data": [fila("a")], "paging": {"cursors": {"after": "C1"}, "next": "https://otra"}},
+        {"data": [fila("b")], "paging": {"cursors": {"after": "C2"}}},
+    )
+    assert [t.name for t in await c.templates("WABA", TOKEN)] == ["a", "b"]
+    assert pedidos[1].url.params["after"] == "C1"
+    assert pedidos[1].url.host == pedidos[0].url.host  # el token no se manda a `next`
