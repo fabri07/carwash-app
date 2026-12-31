@@ -214,3 +214,24 @@ async def test_el_error_no_arrastra_el_pedido():
     with pytest.raises(meta.MetaError) as error:
         await falla_de_red(httpx.ConnectError).exchange_code("codigo-corto")
     assert error.value.__cause__ is None and error.value.__suppress_context__
+
+
+@pytest.mark.parametrize("code", [0, 10, 200, 299, 131005])
+async def test_un_permiso_retirado_pide_reconectar(code):
+    """Meta no usa solo 190 cuando el negocio saca el permiso."""
+    with pytest.raises(meta.MetaAuthError):
+        await enviar(con_error(403, code))
+
+
+async def test_si_una_sincronizacion_ya_estaba_hecha_igual_se_hace_la_otra():
+    pedidos: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        pedidos.append(request)
+        if len(pedidos) == 1:
+            return httpx.Response(400, json={"error": {"code": 100}})
+        return httpx.Response(200, json={"success": True})
+
+    with pytest.raises(meta.MetaRejected):
+        await cliente(handler).sync_coexistence("PNID", TOKEN)
+    assert len(pedidos) == 2

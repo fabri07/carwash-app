@@ -4,7 +4,8 @@ Las llamadas a Meta van dentro de la transacción del pedido: son del dueño y m
 frecuentes, y así una falla no deja media cuenta guardada.
 """
 
-import secrets
+import hashlib
+import hmac
 import uuid
 from datetime import UTC, date, datetime, timedelta
 
@@ -19,6 +20,7 @@ from app.application.services._base import (
 )
 from app.application.services.card_image import render_card
 from app.application.services.errors import AlreadyExistsError, NotFoundError
+from app.config.settings import get_settings
 from app.domain.enums import NotificationStatus
 from app.domain.exceptions import GuardFailedError
 from app.domain.void import VoidReason
@@ -100,18 +102,30 @@ class WhatsappService(ServiceBase):
         if owner is not None and owner != self._tenant_id:
             raise AlreadyExistsError(waba_id)
 
-    async def _previous(self, phone_number_id: str) -> WhatsappAccount | None:
-        """La última conexión propia de ese número, aunque esté anulada."""
-        found: WhatsappAccount | None = await self._session.scalar(
-            select(WhatsappAccount)
+    async def _pin(self, phone_number_id: str) -> str:
+        """El PIN de dos pasos del número: Meta rechaza registrarlo de nuevo con otro.
+
+        El guardado si se puede leer; si no, uno **derivado** del secreto de la app: así un
+        intento que se cortó (Meta lo registró y acá se deshizo) reintenta con el mismo.
+        """
+        stored = await self._session.scalar(
+            select(WhatsappAccount.pin_encrypted)
             .where(
                 WhatsappAccount.tenant_id == self._tenant_id,
                 WhatsappAccount.phone_number_id == phone_number_id,
+                WhatsappAccount.pin_encrypted.is_not(None),
             )
             .order_by(WhatsappAccount.created_at.desc())
             .limit(1)
         )
-        return found
+        if stored:
+            try:
+                return unseal(stored)
+            except SecretBoxError:
+                logger.warning("whatsapp.pin_unreadable")
+        secret = get_settings().META_APP_SECRET.encode()
+        digest = hmac.new(secret, f"pin:{phone_number_id}".encode(), hashlib.sha256).digest()
+        return f"{int.from_bytes(digest[:8]) % 10**6:06d}"
 
     async def connect(
         self, *, code: str, waba_id: str, phone_number_id: str | None, coexistence: bool
@@ -126,20 +140,16 @@ class WhatsappService(ServiceBase):
             raise NumberNotInAccountError("that phone number is not in the WhatsApp account")
         number = chosen[0]
 
-        previous = await self._previous(number.id)
         await self._meta.subscribe(waba_id, token.value)
         pin: str | None = None
         if coexistence:
             try:
                 await self._meta.sync_coexistence(number.id, token.value)
-            except meta.MetaRejected:
-                # Solo se puede dentro de las 24 h del primer alta.
-                if previous is None:
-                    raise
+            except meta.MetaRejected as error:
+                # Solo se puede una vez; los avisos salen igual sin el historial.
+                logger.warning("whatsapp.sync_rejected", meta_code=error.code)
         else:
-            # Meta rechaza registrar con otro PIN un número ya registrado.
-            stored = previous.pin_encrypted if previous else None
-            pin = unseal(stored) if stored else f"{secrets.randbelow(10**6):06d}"
+            pin = await self._pin(number.id)
             await self._meta.register(number.id, token.value, pin)
 
         current = await self.account()

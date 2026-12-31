@@ -7,7 +7,7 @@ la ficha sí.
 
 import uuid
 
-from sqlalchemy import ColumnElement, and_, or_, select
+from sqlalchemy import ColumnElement, select
 
 from app.application.services._base import ServiceBase
 from app.domain.enums import ConsentSource
@@ -44,20 +44,56 @@ class ConsentService(ServiceBase):
         last = await self.state(customer)
         return last is not None and last.granted
 
-    async def _opted_out(self, customer: Customer) -> bool:
-        """Dio de baja y la ficha no lo volvió a activar."""
-        last = await self._last(
-            customer.id,
-            CustomerConsent.phone_e164 == customer.phone_e164,
-            or_(
-                CustomerConsent.source == ConsentSource.BAJA,
-                and_(
-                    CustomerConsent.source == ConsentSource.FICHA,
-                    CustomerConsent.granted.is_(True),
-                ),
-            ),
+    async def _blocked(self, phone: str) -> bool:
+        """El número dio de baja o se le sacó el permiso en una ficha, y ninguna ficha lo volvió
+        a activar. Sigue al **número**, aunque cambie de ficha."""
+        last = await self._session.scalar(
+            select(CustomerConsent)
+            .where(
+                CustomerConsent.tenant_id == self._tenant_id,
+                CustomerConsent.phone_e164 == phone,
+                CustomerConsent.source.in_((ConsentSource.BAJA, ConsentSource.FICHA)),
+            )
+            .order_by(CustomerConsent.created_at.desc(), CustomerConsent.id.desc())
+            .limit(1)
         )
-        return last is not None and last.source == ConsentSource.BAJA
+        return last is not None and (last.source == ConsentSource.BAJA or not last.granted)
+
+    async def _add(
+        self, customer_id: uuid.UUID, phone: str, granted: bool, source: ConsentSource
+    ) -> None:
+        self._session.add(
+            CustomerConsent(
+                tenant_id=self._tenant_id,
+                customer_id=customer_id,
+                granted=granted,
+                phone_e164=phone,
+                source=source,
+                actor_user_id=self._actor_user_id,
+            )
+        )
+        await self._session.flush()
+
+    async def opt_out(self, phone: str) -> None:
+        """«BAJA» desde un número: para sus fichas de hoy y las que alguna vez lo tuvieron."""
+        await self._enter()
+        current = await self._session.scalars(
+            select(Customer.id).where(
+                Customer.tenant_id == self._tenant_id,
+                Customer.phone_e164 == phone,
+                Customer.voided_at.is_(None),
+            )
+        )
+        past = await self._session.scalars(
+            select(CustomerConsent.customer_id).where(
+                CustomerConsent.tenant_id == self._tenant_id,
+                CustomerConsent.phone_e164 == phone,
+            )
+        )
+        for customer_id in {*current.all(), *past.all()}:
+            last = await self._last(customer_id, CustomerConsent.phone_e164 == phone)
+            if last is None or last.source != ConsentSource.BAJA:
+                await self._add(customer_id, phone, False, ConsentSource.BAJA)
 
     async def record(self, customer: Customer, granted: bool, source: ConsentSource) -> None:
         await self._enter()
@@ -68,19 +104,10 @@ class ConsentService(ServiceBase):
             if source == ConsentSource.FICHA:
                 raise GuardFailedError("the customer has no WhatsApp number")
             return
-        if from_checkbox and (await self.current(customer) or await self._opted_out(customer)):
+        phone = customer.phone_e164
+        if from_checkbox and (await self.current(customer) or await self._blocked(phone)):
             return
-        self._session.add(
-            CustomerConsent(
-                tenant_id=self._tenant_id,
-                customer_id=customer.id,
-                granted=granted,
-                phone_e164=customer.phone_e164,
-                source=source,
-                actor_user_id=self._actor_user_id,
-            )
-        )
-        await self._session.flush()
+        await self._add(customer.id, phone, granted, source)
 
     async def require_customer(self, customer_id: uuid.UUID) -> Customer:
         await self._enter()

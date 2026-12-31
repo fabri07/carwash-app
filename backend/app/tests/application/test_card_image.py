@@ -71,3 +71,8 @@ def test_como_se_nombra_cada_premio():
     assert reward_label(RewardKind.PORCENTAJE, value=1250) == "12,5 % de descuento"
     assert reward_label(RewardKind.MONTO, value=500_000) == "$ 5.000 de descuento"
     assert reward_label(RewardKind.TEXTO, text="Un aromatizante") == "Un aromatizante"
+
+
+def test_los_saltos_de_linea_no_rompen_la_imagen():
+    """La API admite un premio de texto de varias líneas."""
+    assert _abrir(_png(reward_label="Perfumito\ny café", business="Lava\ndero")).size == (1125, 600)

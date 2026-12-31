@@ -256,3 +256,35 @@ def test_las_plantillas_cumplen_las_reglas_de_meta():
         assert spec["category"] == "UTILITY" and spec["language"] == "es_AR"
         cabeceras = [c for c in spec["components"] if c["type"] == "HEADER"]
         assert bool(cabeceras) == plantilla.image
+
+
+def _pines(falso) -> list[str]:
+    return [c[2] for c in falso.llamadas if c[0] == "register"]
+
+
+async def test_el_reintento_de_una_conexion_cortada_usa_el_mismo_pin(client, cookies_a, falso):
+    """Meta puede haber registrado el número aunque la respuesta se haya perdido."""
+    falso.fallas["register"] = meta.MetaRetryable()
+    assert (await _conectar(client, cookies_a)).status_code == 503
+    falso.fallas.clear()
+    assert (await _conectar(client, cookies_a)).status_code == 200
+    primero, segundo = _pines(falso)
+    assert primero == segundo and len(primero) == 6 and primero.isdigit()
+
+
+async def test_reconectar_habiendo_perdido_la_clave_de_cifrado(
+    client, cookies_a, falso, monkeypatch
+):
+    assert (await _conectar(client, cookies_a)).status_code == 200
+    nueva = Fernet.generate_key().decode()
+    monkeypatch.setattr(get_settings(), "CREDENTIALS_ENCRYPTION_KEY", nueva)
+    r = await _conectar(client, cookies_a)
+    assert r.status_code == 200, r.text
+    assert len(set(_pines(falso))) == 1
+
+
+async def test_coexistencia_ya_sincronizada_en_el_primer_intento(client, cookies_a, falso):
+    """El primer intento sincronizó y se cortó después: Meta no deja repetir."""
+    falso.fallas["sync_coexistence"] = meta.MetaRejected(100)
+    r = await _conectar(client, cookies_a, coexistence=True)
+    assert r.status_code == 200, r.text

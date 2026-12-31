@@ -257,6 +257,12 @@ Cada número abre la lista que lo forma, y la lista tiene que dar el mismo núme
 
 ---
 
+**Ajustes de la revisión (2026-12-31).** La baja sigue al **número**, no a la ficha: la registran
+también las fichas que alguna vez lo tuvieron, y una casilla no la revierte desde otra ficha.
+Sacar el permiso en una ficha tampoco lo revierte una casilla. Además de 190, los códigos 0, 10,
+200–299 y 131005 piden reconectar. El PIN de dos pasos se deriva del secreto de la app cuando no
+hay uno guardado legible.
+
 ## 6. Campañas (PR 7C.5)
 
 - Grupos: `INACTIVOS(N días)`, `A_UNO_DEL_PREMIO`, `PREMIO_POR_VENCER(N días)`, `TODOS`.

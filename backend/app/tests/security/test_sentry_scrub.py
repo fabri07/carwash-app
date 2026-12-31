@@ -110,3 +110,19 @@ def test_los_datos_de_meta_no_viajan():
         "total": "3",
         "stopped": "no",
     }
+
+
+def test_el_cuerpo_de_un_webhook_no_viaja():
+    """Trae el teléfono del cliente en varios campos (`recipient_id`, entre otros)."""
+    out = sentry._scrub_event(
+        {
+            "request": {
+                "url": "https://api.example.com/v1/webhooks/whatsapp",
+                "data": {"entry": [{"id": "1", "algo": "5493510000001"}]},
+            },
+            "extra": {"recipient_id": "5493510000001"},
+        },
+        {},
+    )
+    assert out is not None
+    assert "5493510000001" not in str(out)

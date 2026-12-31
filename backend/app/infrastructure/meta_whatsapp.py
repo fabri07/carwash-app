@@ -17,7 +17,8 @@ _BASE_URL = "https://graph.facebook.com"
 _TIMEOUT = 20.0
 _RATE_LIMIT_CODES = frozenset({4, 80007, 130429, 131048, 131056, 131064})
 _TEMPLATE_CODES = frozenset({132001, 132015})
-_AUTH_CODE = 190
+#: Token vencido (190) y las formas en que Meta dice que el negocio retiró el permiso.
+_AUTH_CODES = frozenset({0, 10, 190, 131005, *range(200, 300)})
 _PAYMENT_CODE = 131042
 _TEMPLATE_EXISTS_SUBCODE = 2388024
 #: Fallos en los que el pedido no llegó a salir.
@@ -81,7 +82,7 @@ def _error_for(status: int, body: Any) -> MetaError:
     detail = detail if isinstance(detail, dict) else {}
     code, subcode = detail.get("code"), detail.get("error_subcode")
     kind: type[MetaError] = MetaRejected
-    if code == _AUTH_CODE:
+    if code in _AUTH_CODES:
         kind = MetaAuthError
     elif code in _TEMPLATE_CODES:
         kind = MetaTemplateUnavailable
@@ -177,13 +178,19 @@ class MetaClient:
 
     async def sync_coexistence(self, phone_number_id: str, token: str) -> None:
         """Obligatorio dentro de las 24 h de conectar un número en coexistencia."""
+        rejected: MetaRejected | None = None
         for sync_type in ("smb_app_state_sync", "history"):
-            await self._call(
-                "POST",
-                f"{phone_number_id}/smb_app_data",
-                token=token,
-                json={"messaging_product": "whatsapp", "sync_type": sync_type},
-            )
+            try:
+                await self._call(
+                    "POST",
+                    f"{phone_number_id}/smb_app_data",
+                    token=token,
+                    json={"messaging_product": "whatsapp", "sync_type": sync_type},
+                )
+            except MetaRejected as error:  # ya estaba hecha: la otra puede faltar
+                rejected = error
+        if rejected is not None:
+            raise rejected
 
     async def upload_sample(self, png: bytes, token: str) -> str:
         """Carga reanudable: la cabecera de imagen de una plantilla pide un `header_handle`."""

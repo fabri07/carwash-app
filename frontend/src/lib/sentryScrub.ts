@@ -25,7 +25,7 @@ export const DNI_VALUE_RE = /\b\d{1,2}\.?\d{3}\.?\d{3}\b/;
 /** 7C.4: además, el teléfono como lo nombra Meta y el PIN del número. */
 const SENSITIVE_EXACT_KEYS = new Set([
   ...["code", "reason", "name", "text", "reward_text"],
-  ...["wa_id", "from", "to", "pin"],
+  ...["wa_id", "from", "to", "pin", "recipient_id"],
 ]);
 const SENSITIVE_QUERY_RE = /(?:^|[?&])(?:code|reason|name|text)=/i;
 const REWARD_CODE_RE = /\bP-[23456789A-HJKMNP-Z]{6}\b/;

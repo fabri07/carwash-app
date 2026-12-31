@@ -80,3 +80,6 @@ Aprobado eso, pedir **Access Verification** (sube de 10 a 200 negocios nuevos ca
 
 1. Fidelidad → Avisos → «Conectar WhatsApp».
 2. Cargar su tarjeta de pago en Meta (le cobran a él cada mensaje).
+
+En el servicio del worker, sumar también `RAILWAY_DEPLOYMENT_DRAINING_SECONDS=60`: así un deploy
+deja terminar el envío en curso en vez de cortarlo (quedaría como «incierto»).

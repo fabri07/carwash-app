@@ -6,10 +6,11 @@ con `app.tenant_id` fijado. A los logs no van ni el teléfono ni el nombre ni el
 """
 
 import uuid
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from time import monotonic
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import or_, select, text
@@ -172,6 +173,8 @@ async def _refresh_templates(account: WhatsappAccount, token: str, client: meta.
     """El webhook avisa cuando Meta aprueba; si se perdió, se pregunta acá."""
     try:
         remote = {t.name: t for t in await client.templates(account.waba_id, token)}
+    except meta.MetaAuthError:
+        raise
     except meta.MetaError as error:
         logger.warning("whatsapp.templates_failed", meta_code=error.code)
         return
@@ -281,7 +284,12 @@ async def _prepare(
 
     template = account.templates.get(row.kind.value, {})
     if template.get("status") != "APPROVED":
-        await _refresh_templates(account, token, client)
+        try:
+            await _refresh_templates(account, token, client)
+        except meta.MetaAuthError:
+            account.problem = PROBLEM_RECONNECT
+            _wait(row, NO_CONNECTION, now)
+            return None
         template = account.templates.get(row.kind.value, {})
     if template.get("status") != "APPROVED":
         _wait(row, NO_TEMPLATE, now)
@@ -383,18 +391,36 @@ async def _send_one(
             account.problem = None
 
 
-async def run_once(factory: SessionFactory, client: meta.MetaClient, *, now: datetime) -> int:
-    """Una vuelta. Devuelve cuántos avisos tomó; la falla de un negocio no frena a los demás."""
+async def run_once(
+    factory: SessionFactory,
+    client: meta.MetaClient,
+    *,
+    now: datetime,
+    stop: Callable[[], bool] = lambda: False,
+) -> int:
+    """Una vuelta. Devuelve cuántos avisos tomó; la falla de un negocio no frena a los demás.
+
+    La hora **avanza** con la vuelta (si no, lo tomado al final de una larga nacería «colgado»),
+    y con `stop` no se toma ninguno más: un apagado no deja envíos a medias en la cola.
+    """
+    started = monotonic()
+
+    def clock() -> datetime:
+        return now + timedelta(seconds=monotonic() - started)
+
     taken = 0
     for tenant_id in await _pending_tenants(factory, now):
         try:
             for _ in range(BATCH):
+                if stop():
+                    return taken
+                moment = clock()
                 async with _tx(factory, tenant_id) as session:
-                    notification_id = await _claim(session, tenant_id, now)
+                    notification_id = await _claim(session, tenant_id, moment)
                 if notification_id is None:
                     break
                 taken += 1
-                await _send_one(factory, tenant_id, notification_id, client, now)
+                await _send_one(factory, tenant_id, notification_id, client, moment)
         except Exception as error:  # noqa: BLE001
             logger.error("whatsapp.tenant_failed", error=type(error).__name__)
     return taken

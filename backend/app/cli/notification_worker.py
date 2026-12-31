@@ -67,7 +67,12 @@ async def main() -> None:  # pragma: no cover  # el ciclo; `run_once` y `/health
     while not stop.is_set():
         if settings.whatsapp_configured:
             try:
-                await run_once(async_session_factory, MetaClient(), now=datetime.now(UTC))
+                await run_once(
+                    async_session_factory,
+                    MetaClient(),
+                    now=datetime.now(UTC),
+                    stop=stop.is_set,
+                )
             except Exception as error:  # noqa: BLE001  # la base caída no mata al proceso
                 logger.error("whatsapp.worker.loop_failed", error=type(error).__name__)
         with contextlib.suppress(TimeoutError):

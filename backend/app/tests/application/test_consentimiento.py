@@ -202,3 +202,36 @@ async def test_la_ficha(client, cookies_a, cookies_b, db_session, tenant_a, lav)
     assert (await client.get(url, cookies=cookies)).status_code == 200
     r = await client.put(url, json={"granted": True}, cookies=cookies)
     assert r.status_code == 403
+
+
+async def test_el_ingreso_con_turno_guarda_el_permiso(client, cookies_a, db_session, lav):
+    turno = await lav.turno()
+    cuerpo = {
+        "booking_id": str(turno.id),
+        "occurred_at": datetime.now(UTC).isoformat(),
+        "whatsapp_consent": True,
+    }
+    r = await client.post("/v1/jobs", json=cuerpo, cookies=cookies_a, headers=_k())
+    assert r.status_code == 201, r.text
+    assert await _registros(db_session) == [(True, ConsentSource.RECEPCION)]
+
+
+async def test_la_baja_sigue_al_numero_aunque_cambie_de_ficha(db_session, lav, owner):
+    s, cliente = _servicio(db_session, lav, owner), await _cliente(db_session, lav)
+    await s.record(cliente, False, ConsentSource.BAJA)
+    numero, cliente.phone_e164 = cliente.phone_e164, None
+    await db_session.flush()
+    clientes = CustomerService(db_session, lav.tenant_id, owner.id)
+    otro = (await clientes.resolve_by_phone(numero, name="Otra ficha")).customer
+    assert otro.id != cliente.id
+    await s.record(otro, True, ConsentSource.TURNERO)
+    assert not await s.current(otro)
+
+
+async def test_sacar_el_permiso_en_la_ficha_no_lo_revierte_una_casilla(db_session, lav, owner):
+    s, cliente = _servicio(db_session, lav, owner), await _cliente(db_session, lav)
+    await s.record(cliente, False, ConsentSource.FICHA)
+    await s.record(cliente, True, ConsentSource.TURNERO)
+    assert not await s.current(cliente)
+    await s.record(cliente, True, ConsentSource.FICHA)
+    assert await s.current(cliente)

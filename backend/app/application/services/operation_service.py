@@ -535,7 +535,9 @@ class OperationService(ServiceBase):
                     plate, customer_id, vehicle_size_id, anonymous=True
                 )
         if replayed is None and whatsapp_consent:
-            await self._consent().record_from_counter(customer_id)
+            # Con turno, el cliente es el del turno.
+            owner = booking.customer_id if booking_id is not None else customer_id
+            await self._consent().record_from_counter(owner)
         return await jobs.receive(
             idempotency_key=key,
             arrived_at=arrived_at,

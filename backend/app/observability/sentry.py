@@ -52,7 +52,7 @@ _SENSITIVE_KEY_RE = re.compile(
 # F7C §9: nombre, código de premio y motivos. Por nombre **exacto**: `status_code` se conserva.
 # 7C.4: el teléfono como lo nombra Meta y el PIN del número, también por nombre exacto.
 _SENSITIVE_EXACT_KEYS = frozenset(
-    {"code", "reason", "name", "text", "reward_text", "wa_id", "from", "to", "pin"}
+    {"code", "reason", "name", "text", "reward_text", "wa_id", "from", "to", "pin", "recipient_id"}
 )
 _SENSITIVE_QUERY_RE = re.compile(r"(?:^|&)(?:code|reason|name|text)=", re.IGNORECASE)
 _REWARD_CODE_RE = re.compile(rf"\b{REWARD_CODE_PREFIX}[{CODE_ALPHABET}]{{{REWARD_CODE_LENGTH}}}\b")
@@ -111,7 +111,10 @@ def _scrub_event(event: Event, hint: Hint) -> Event | None:
         ):
             request["query_string"] = _REDACTED
         data = request.get("data")
-        if isinstance(data, dict):
+        if data and "/v1/webhooks/" in str(request.get("url", "")):
+            # Lo de Meta trae teléfonos y mensajes con nombres de campo que cambian.
+            request["data"] = _REDACTED
+        elif isinstance(data, dict):
             request["data"] = _scrub_mapping(data)
         elif isinstance(data, str) and _contains_pii_value(data):
             request["data"] = _REDACTED

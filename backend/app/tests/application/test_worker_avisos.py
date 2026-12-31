@@ -10,6 +10,7 @@ import pytest_asyncio
 from cryptography.fernet import Fernet
 from sqlalchemy import select
 
+from app.application.services import notification_sender
 from app.application.services.consent_service import ConsentService
 from app.application.services.notification_sender import RETRY_DELAYS, run_once
 from app.cli.notification_worker import serve_health
@@ -162,7 +163,7 @@ async def test_reintenta_cinco_veces_con_sus_plazos_y_despues_falla(lav):
         # Antes del plazo no se toca.
         antes = momento + timedelta(seconds=espera - 1)
         assert await _correr(lav, falso, antes) == 0
-        momento += timedelta(seconds=espera)
+        momento += timedelta(seconds=espera + 1)  # la hora de la vuelta avanza sola
     await _correr(lav, falso, momento)
     await lav.session.refresh(aviso)
     assert aviso.status == NotificationStatus.FALLIDO and aviso.last_error == "130429"
@@ -336,3 +337,49 @@ async def test_el_worker_responde_health():
         servidor.close()
         await servidor.wait_closed()
     assert respuesta.startswith(b"HTTP/1.1 200") and b'"status":"ok"' in respuesta
+
+
+async def test_un_token_revocado_con_la_plantilla_pendiente_pide_reconectar(lav):
+    aviso = await _listo(lav)
+    cuenta = await lav.session.scalar(select(WhatsappAccount))
+    cuenta.templates = {k: {**v, "status": "PENDING"} for k, v in APROBADAS.items()}
+    await lav.session.flush()
+    falso = MetaFalso()
+    falso.fallas["templates"] = meta.MetaAuthError(190)
+    await _correr(lav, falso)
+    await lav.session.refresh(aviso)
+    assert (aviso.status, aviso.last_error) == (NotificationStatus.PENDIENTE, "SIN_CONEXION")
+    assert cuenta.problem == "RECONNECT"
+
+
+async def test_en_una_vuelta_larga_la_hora_avanza(lav, monkeypatch):
+    """Si no, lo tomado al final nace «colgado» y otro worker lo daría por perdido."""
+    await _listo(lav)
+    await _premio(lav)
+    reloj = [0.0]
+    monkeypatch.setattr(notification_sender, "monotonic", lambda: reloj[0])
+    tomados: list[datetime] = []
+
+    class Lento(MetaFalso):
+        async def send_template(self, *a, **kw):
+            filas = await lav.session.scalars(
+                select(Notification).where(Notification.status == NotificationStatus.ENVIANDO)
+            )
+            tomados.extend(f.locked_at for f in filas.all())
+            reloj[0] += 700
+            return await super().send_template(*a, **kw)
+
+    await _correr(lav, Lento())
+    primero, segundo = (t.replace(tzinfo=UTC) for t in tomados)
+    assert segundo - primero == timedelta(seconds=700)
+
+
+async def test_al_apagarse_no_toma_otro_aviso(lav):
+    await _listo(lav)
+    await _premio(lav)
+    falso = MetaFalso()
+    client = cast(meta.MetaClient, falso)
+    tomados = await run_once(
+        lambda: SameSession(lav.session), client, now=_ahora(), stop=lambda: bool(falso.enviados)
+    )
+    assert tomados == 1 and len(falso.enviados) == 1

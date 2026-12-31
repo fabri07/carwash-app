@@ -13,14 +13,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.application.services.consent_service import ConsentService
 from app.application.services.whatsapp_service import PROBLEM_PAYMENT, PROBLEM_RECONNECT
-from app.domain.enums import ConsentSource, NotificationStatus
+from app.domain.enums import NotificationStatus
 from app.domain.phone import normalize_phone_ar
 from app.domain.whatsapp_templates import TEMPLATES
 from app.observability.logger import get_logger
 from app.persistence.db.rls import WHATSAPP_TENANT_FUNCTION
 from app.persistence.db.session import SessionFactory
 from app.persistence.db.tenant_context import set_tenant_context
-from app.persistence.models import Customer
 from app.persistence.models.whatsapp import Notification, WhatsappAccount
 
 logger = get_logger(__name__)
@@ -38,7 +37,8 @@ def _dicts(value: Any) -> list[dict[str, Any]]:
 
 
 def _is_opt_out(body: str) -> bool:
-    return body.strip(" \t\r\n.,;:!¡?¿\"'").casefold() == _OPT_OUT_WORD
+    # Signos, asteriscos, comillas, emojis y marcas invisibles en los bordes no cuentan.
+    return re.sub(r"^[\W_]+|[\W_]+$", "", body).casefold() == _OPT_OUT_WORD
 
 
 def _e164(sender: str) -> str | None:
@@ -80,6 +80,7 @@ async def _statuses(
             continue
         if state in _DELIVERED:
             row.status, row.last_error = NotificationStatus.ENTREGADO, None
+            await session.flush()  # sin autoflush, el siguiente estado la vería sin entregar
             continue
         errors = _dicts(status.get("errors"))
         code = errors[0].get("code") if errors else None
@@ -100,17 +101,7 @@ async def _opt_outs(session: AsyncSession, tenant_id: uuid.UUID, value: dict[str
         phone = _e164(sender)
         if phone is None:
             continue
-        customers = await session.scalars(
-            select(Customer).where(
-                Customer.tenant_id == tenant_id,
-                Customer.phone_e164 == phone,
-                Customer.voided_at.is_(None),
-            )
-        )
-        for customer in customers.all():
-            last = await consents.state(customer)
-            if last is None or last.source != ConsentSource.BAJA:
-                await consents.record(customer, False, ConsentSource.BAJA)
+        await consents.opt_out(phone)
 
 
 def _template(account: WhatsappAccount, value: dict[str, Any], key: str, new: Any) -> None:

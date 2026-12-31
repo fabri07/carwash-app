@@ -152,7 +152,21 @@ async def _desde(db_session, lav, *, sin_nueve: bool = False) -> str:
     return "54" + digitos.removeprefix("549") if sin_nueve else digitos
 
 
-@pytest.mark.parametrize("texto", ["BAJA", "baja", " Baja. ", "¡BAJA!"])
+@pytest.mark.parametrize(
+    "texto",
+    [
+        "BAJA",
+        "baja",
+        " Baja. ",
+        "¡BAJA!",
+        "*BAJA*",
+        "Baja…",
+        "“Baja”",
+        "(baja)",
+        "BAJA 👍",
+        "\u200ebaja\u00a0",
+    ],
+)
 @pytest.mark.parametrize("sin_nueve", [False, True])
 async def test_baja(client, db_session, lav, texto, sin_nueve):
     valor = _mensaje(texto, await _desde(db_session, lav, sin_nueve=sin_nueve))
@@ -228,3 +242,33 @@ async def test_un_lote_grande_entra_y_uno_enorme_no(client, lav):
     enorme = b"x" * (4 * 1024 * 1024 + 1)
     r = await client.post(URL, content=enorme, headers={"X-Hub-Signature-256": _firma(enorme)})
     assert r.status_code == 413
+
+
+async def test_la_baja_de_un_numero_que_ya_no_esta_en_la_ficha(client, db_session, lav):
+    cliente = await db_session.get(Customer, lav.cliente)
+    viejo = cliente.phone_e164
+    db_session.add(
+        CustomerConsent(
+            tenant_id=lav.tenant_id,
+            customer_id=cliente.id,
+            granted=True,
+            phone_e164=viejo,
+            source=ConsentSource.FICHA,
+        )
+    )
+    cliente.phone_e164 = "+5493510000999"
+    await db_session.flush()
+    valor = _mensaje("BAJA", viejo.removeprefix("+"))
+    assert (await _mandar(client, "WABA-A", "messages", valor)).status_code == 200
+    bajas = [r for r in await _registros(db_session) if r.source == ConsentSource.BAJA]
+    assert [(r.customer_id, r.phone_e164) for r in bajas] == [(cliente.id, viejo)]
+
+
+async def test_entregado_y_rechazado_en_el_mismo_lote(client, db_session, lav):
+    """Producción usa `autoflush=False`."""
+    aviso = await _enviado(db_session, lav)
+    valor = {"statuses": [*_estado("delivered")["statuses"], *_estado("failed")["statuses"]]}
+    with db_session.no_autoflush:
+        assert (await _mandar(client, "WABA-A", "messages", valor)).status_code == 200
+    await db_session.refresh(aviso)
+    assert aviso.status == NotificationStatus.ENTREGADO
